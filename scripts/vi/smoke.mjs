@@ -136,8 +136,23 @@ async function run(binary, locale, port) {
         if (readbackText.includes('smoke-test-token')) throw new Error('OpenCode GET exposed the stored token')
         const state = JSON.parse(readbackText).currentConfig
         if (state.activeModel !== 'vi-sync-two' || state.models.length !== 3) throw new Error('OpenCode settings read-back differs from the saved selection')
-        if (locale === 'vi') await page.screenshot({ path: path.join(reportDir, 'opencode-model-selection.png'), fullPage: true })
+        if (locale === 'vi') {
+          const dialog = page.getByTestId('cli-tool-dialog')
+          const bounds = await dialog.boundingBox()
+          if (!bounds || bounds.y < 0 || bounds.y + bounds.height > page.viewportSize().height) throw new Error('OpenCode dialog exceeds the desktop viewport')
+          await dialog.evaluate((element) => { element.scrollTop = 0 })
+          await page.screenshot({ path: path.join(reportDir, 'opencode-model-selection.png'), fullPage: true })
+        }
         await page.setViewportSize({ width: 390, height: 844 })
+        if (locale === 'vi') {
+          const dialog = page.getByTestId('cli-tool-dialog')
+          const bounds = await dialog.boundingBox()
+          if (!bounds || bounds.x < 0 || bounds.y < 0 || bounds.x + bounds.width > 390 || bounds.y + bounds.height > 844) throw new Error('OpenCode dialog exceeds the mobile viewport')
+          await page.getByTestId('cli-tool-apply').scrollIntoViewIfNeeded()
+          if (!await page.getByTestId('cli-tool-apply').isVisible()) throw new Error('OpenCode apply button is inaccessible on mobile')
+          await dialog.evaluate((element) => { element.scrollTop = 0 })
+          await page.screenshot({ path: path.join(reportDir, 'mobile-opencode.png'), fullPage: true })
+        }
         await page.goto(origin + '/dashboard/profile', { waitUntil: 'load' })
         if (locale === 'vi') {
           await page.waitForFunction(() => /Cài đặt|Hiển thị/.test(document.body.innerText))
