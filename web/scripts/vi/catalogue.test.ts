@@ -118,6 +118,13 @@ describe('Vietnamese build overlay', () => {
     compile(output, { filename: 'Notice.svelte' })
   })
 
+  test('can move a technical acronym after its translated label', () => {
+    const source = '<p>{`${tool.category.toUpperCase()} tool`}</p>'
+    const output = localize(source, 'Tool.svelte', { '__VI_EXPR_0__ tool': 'Công cụ __VI_EXPR_0__' })
+    expect(output).toBe('<p>{`Công cụ ${tool.category.toUpperCase()}`}</p>')
+    compile(output, { filename: 'Tool.svelte' })
+  })
+
   test('rejects altered documented placeholders and shell commands remain verbatim', () => {
     const source = '<p>Use &#123;&#123;prompt&#125;&#125; here</p><button>git diff</button><input placeholder="us-east-1" />'
     expect(() => localize(source, 'Examples.svelte', { 'Use {{prompt}} here': 'Dùng {{lời nhắc}} tại đây' })).toThrow('Technical example changed')

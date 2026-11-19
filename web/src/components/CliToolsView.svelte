@@ -719,8 +719,8 @@
                 <h3 class="font-bold text-sm text-text-main group-hover:text-brand-500 transition-colors">
                   {tool.name}
                 </h3>
-                <span class="text-[10px] font-mono text-text-subtle capitalize">
-                  {tool.category} tool
+                <span class="text-[10px] font-mono text-text-subtle">
+                  {`${tool.category.toUpperCase()} tool`}
                 </span>
               </div>
             </div>
