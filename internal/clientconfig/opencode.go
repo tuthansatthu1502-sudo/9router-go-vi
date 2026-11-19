@@ -62,6 +62,9 @@ func (a opencodeAdapter) Current(opts Options) (map[string]any, error) {
 }
 
 func (a opencodeAdapter) Apply(opts Options) (Result, error) {
+	if len(openCodeSelectedModels(opts)) == 0 {
+		return Result{}, fmt.Errorf("opencode.Apply: %w: at least one model is required", ErrUnsupportedStructure)
+	}
 	plans, err := a.Plan(opts)
 	if err != nil {
 		return Result{}, err

@@ -55,6 +55,8 @@ jobs:
           cd ..
           go build -trimpath -ldflags='-s -w -X 9router/proxy/internal/updater.DefaultUpdateURL= -X 9router/proxy/internal/updater.DefaultGitHubRepo=' -o 9router-go-en ./cmd/9router-go/
       - name: Build Vietnamese preview for browser verification
+        env:
+          VI_PREVIEW: '1'
         run: |
           cd web
           bun run build

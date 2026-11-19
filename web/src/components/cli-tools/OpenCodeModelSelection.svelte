@@ -37,7 +37,7 @@
       const [connectionList, comboList, nodes] = await Promise.all([
         api.getConnections(), api.getCombos(), api.getProviderNodes(),
       ])
-      connections = connectionList.filter((connection) => connection.isActive !== false)
+      connections = connectionList
       combos = comboList
       providerNodes = nodes
     } catch {

@@ -15,7 +15,7 @@ export function vietnamesePlugin() {
       if (id.includes('?') || !filename.includes('/src/') || filename.includes('/node_modules/') ||
         !/\.(?:svelte|ts)$/.test(filename) || /\.(?:test|spec|d)\.ts$/.test(filename) ||
         /\/api\/|\/models\.ts$/.test(filename)) return null
-      return { code: localize(source, filename, catalogue), map: null }
+      return { code: localize(source, filename, catalogue, process.env.VI_PREVIEW !== '1'), map: null }
     },
     transformIndexHtml(html) {
       if (process.env.VI_LOCALE === 'en') return html

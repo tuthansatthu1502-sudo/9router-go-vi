@@ -54,4 +54,5 @@ func TestOpenCodeSettingsMultiModelRoundTrip(t *testing.T) {
 	}
 	post(`{"baseUrl":"http://localhost","models":[]}`, http.StatusBadRequest)
 	post(`{"baseUrl":"http://localhost","models":[" "]}`, http.StatusBadRequest)
+	post(`{"baseUrl":"http://localhost"}`, http.StatusBadRequest)
 }
