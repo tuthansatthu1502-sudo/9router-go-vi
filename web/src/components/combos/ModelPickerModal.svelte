@@ -21,6 +21,8 @@
   interface Props {
     isOpen: boolean
     target: 'combo' | 'vision' | 'audio' | 'judge' | 'router' | 'key'
+    title?: string
+    hint?: string
     connections?: ProviderConnection[]
     combos?: Combo[]
     providerNodes?: ProviderNode[]
@@ -39,6 +41,8 @@
   let {
     isOpen,
     target,
+    title,
+    hint,
     connections = [],
     combos = [],
     providerNodes = [],
@@ -136,7 +140,7 @@
             <div class="w-4 h-4 rounded-full bg-[#3a3a3a]/20 dark:bg-white/15 cursor-not-allowed"></div>
           </div>
           <h2 class="text-lg font-semibold text-text-main">
-            {target === 'vision'
+            {title ?? (target === 'vision'
               ? 'Add Vision Model'
               : target === 'audio'
                 ? 'Add Audio Model'
@@ -146,7 +150,7 @@
                     ? 'Select System One Router'
                     : target === 'key'
                       ? 'Models this key may call'
-                      : 'Add Model to Combo'}
+                      : 'Add Model to Combo')}
           </h2>
         </div>
         <button
@@ -163,9 +167,9 @@
       <div class="flex items-center gap-2 mb-3 px-2.5 py-2 bg-brand-500/10 border border-brand-500/20 rounded-lg text-xs text-text-muted">
         <Info class="w-3.5 h-3.5 text-brand-500 shrink-0" />
         <span>
-          {target === 'key'
+          {hint ?? (target === 'key'
             ? 'Click to add or remove a model. The change is applied when the policy is saved.'
-            : 'Click to add, click again to remove. Changes are saved automatically.'}
+            : 'Click to add, click again to remove. Changes are saved automatically.')}
         </span>
       </div>
 

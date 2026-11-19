@@ -17,6 +17,8 @@ export function isHumanText(s) {
   const v = normalize(s)
   return /[A-Za-z]/.test(v.replace(/__VI_EXPR_\d+__/g, '')) && !noText.test(v) &&
     !/^[\w-]+\/[\w/.:-]+$/.test(v) && !/^[\w-]+:[\w.-]+$/.test(v) &&
+    !/^[a-z\d]+(?:[-_][a-z\d]+)+$/.test(v) &&
+    !/^(?:git|npm|npx|bun|docker|curl|wget|pip3?|uv|apt|sudo|go|python3?|node|9router-go)\s+/.test(v) &&
     !/^(?:px|rem|em|rgb|rgba|hsl)\(/.test(v)
 }
 
@@ -173,6 +175,10 @@ export function localize(source, filename, catalogue, strict = true) {
     const before = [...target.key.matchAll(/__VI_EXPR_\d+__/g)].map((m) => m[0]).sort()
     const after = [...value.matchAll(/__VI_EXPR_\d+__/g)].map((m) => m[0]).sort()
     if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error(`Interpolation mismatch: ${target.key}`)
+    const codeTokens = (s) => [...s.matchAll(/\{\{[^{}]+\}\}|`[^`]+`|https?:\/\/[^\s]+/g)].map((m) => m[0]).sort()
+    if (JSON.stringify(codeTokens(target.key)) !== JSON.stringify(codeTokens(value))) {
+      throw new Error(`Technical example changed in translation: ${target.key}`)
+    }
     const translated = { ...target, expressions: target.expressions.map((e) => {
       const wrapped = localize(`<p>{${e}}</p>`, 'Expression.svelte', catalogue, strict)
       return wrapped.slice(4, -5)

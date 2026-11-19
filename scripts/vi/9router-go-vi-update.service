@@ -1,0 +1,10 @@
+[Unit]
+Description=Install verified Vietnamese 9router-go releases
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=opc
+ExecStart=/usr/bin/python3 /usr/local/lib/9router-go-vi/update-install.py
+TimeoutStartSec=180

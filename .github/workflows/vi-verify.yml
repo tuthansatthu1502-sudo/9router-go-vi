@@ -1,0 +1,74 @@
+name: Verify VI overlay and OpenCode selection
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vi-overlay-verification
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install dependencies on Actions
+        working-directory: web
+        run: bun install --frozen-lockfile
+      - name: Format the Go overlay on Actions
+        run: |
+          mkdir -p web/vi-report
+          gofmt -w internal/clientconfig/adapter.go internal/clientconfig/opencode.go internal/clientconfig/opencode_document.go internal/clientconfig/opencode_selection_test.go internal/handlers/media/cli_tool_settings.go internal/handlers/media/opencode_selection_test.go
+          git diff --binary -- '*.go' > web/vi-report/gofmt.patch
+      - name: Check translation invariants and frontend
+        working-directory: web
+        run: |
+          bun scripts/vi/extract.mjs
+          bun test scripts/vi/catalogue.test.ts
+          bun test src scripts
+          bun run ratchet:svelte
+      - name: Verify installer rejects invalid artifacts
+        run: python3 -m unittest discover -s scripts/vi -p 'test_*.py' -v
+      - name: Build English reference
+        env:
+          VI_LOCALE: en
+        run: |
+          cd web
+          bun run build
+          du -sb dist > vi-report/english-size.txt
+          cd ..
+          go build -trimpath -ldflags='-s -w -X 9router/proxy/internal/updater.DefaultUpdateURL= -X 9router/proxy/internal/updater.DefaultGitHubRepo=' -o 9router-go-en ./cmd/9router-go/
+      - name: Build Vietnamese preview for browser verification
+        run: |
+          cd web
+          bun run build
+          du -sb dist > vi-report/vietnamese-size.txt
+          find dist -type f -printf '%s %p\n' | sort -rn | head -8 > vi-report/largest-assets.txt
+          cd ..
+          go build -trimpath -ldflags='-s -w -X 9router/proxy/internal/updater.DefaultUpdateURL= -X 9router/proxy/internal/updater.DefaultGitHubRepo=' -o 9router-go-linux-amd64 ./cmd/9router-go/
+      - name: Verify Go code and regression tests
+        run: |
+          go test -timeout 12m ./...
+          go test -timeout 8m -tags=integration ./internal/integration/...
+      - name: Browser checks against real binaries
+        working-directory: web
+        run: |
+          bunx playwright install --with-deps chromium
+          cp ../scripts/vi/smoke.mjs scripts/vi/smoke.mjs
+          bun scripts/vi/smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vi-overlay-verification
+          path: web/vi-report/
+          retention-days: 14

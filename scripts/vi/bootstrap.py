@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 REPORT = ROOT / 'web/vi-report'
 TARGET = ROOT / 'web/scripts/vi/vi.json'
 PROTECTED = re.compile(
-    r'__VI_EXPR_\d+__|`[^`]+`|https?://\S+|\b(?:'
+    r'__VI_EXPR_\d+__|\{\{[^{}]+\}\}|`[^`]+`|https?://\S+|(?<!\w)/(?:[A-Za-z0-9_.-]+/?)+|\b[a-z]+(?:_[a-z0-9]+)+\b|\b(?:'
     r'9router-go|9Router|OpenAI|Anthropic|Claude|ChatGPT|Codex|Gemini|Antigravity|'
     r'OpenCode|Copilot|GitHub|Google|DeepSeek|Deepseek|Qoder|MiniMax|Groq|Grok|'
     r'Mistral|Ollama|Whisper|ElevenLabs|Firecrawl|Tavily|WebView2|Cloudflare|'

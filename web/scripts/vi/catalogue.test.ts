@@ -79,4 +79,12 @@ describe('Vietnamese build overlay', () => {
     expect(output).toContain('`Đã lưu ${n} kết nối${n === 1 ? "" : ""}`')
     compile(output, { filename: 'Plural.svelte' })
   })
+
+  test('rejects altered documented placeholders and shell commands remain verbatim', () => {
+    const source = '<p>Use &#123;&#123;prompt&#125;&#125; here</p><button>git diff</button><input placeholder="us-east-1" />'
+    expect(() => localize(source, 'Examples.svelte', { 'Use {{prompt}} here': 'Dùng {{lời nhắc}} tại đây' })).toThrow('Technical example changed')
+    const output = localize(source, 'Examples.svelte', { 'Use {{prompt}} here': 'Dùng {{prompt}} tại đây' })
+    expect(output).toContain('>git diff</button>')
+    expect(output).toContain('placeholder="us-east-1"')
+  })
 })

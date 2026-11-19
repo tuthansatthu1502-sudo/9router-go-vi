@@ -7,14 +7,20 @@ export function vietnamesePlugin() {
     name: '9router-vietnamese',
     enforce: 'pre',
     transform(source, id) {
+      if (process.env.VI_LOCALE === 'en') return null
       const filename = id.split('?')[0]
+      if (!id.includes('?') && filename.endsWith('/src/index.css')) {
+        return { code: "@import '../scripts/vi/fonts.css';\n" + source, map: null }
+      }
       if (id.includes('?') || !filename.includes('/src/') || filename.includes('/node_modules/') ||
         !/\.(?:svelte|ts)$/.test(filename) || /\.(?:test|spec|d)\.ts$/.test(filename) ||
         /\/api\/|\/models\.ts$/.test(filename)) return null
       return { code: localize(source, filename, catalogue), map: null }
     },
     transformIndexHtml(html) {
-      return html.replace('<html lang="en">', '<html lang="vi">')
+      if (process.env.VI_LOCALE === 'en') return html
+      return html.replace(/(<html\b[^>]*\blang=)["']en["']/, '$1"vi"')
+        .replace('<title>9router-go - High-Throughput AI Gateway</title>', '<title>9router-go — Cổng API AI hiệu năng cao</title>')
     },
   }
 }

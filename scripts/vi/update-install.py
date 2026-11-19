@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Install only a tested private VI release; keep a binary/SQLite rollback point."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+import time
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+CONFIG = Path('/etc/9router-go-vi.json')
+REQUIRED_CHECKS = {'catalogue', 'interpolation', 'frontend-tests', 'svelte-ratchet',
+                   'english-build', 'vietnamese-build', 'go-tests', 'integration', 'browser-smoke'}
+
+
+def command(args, **kwargs):
+    return subprocess.check_output(args, text=True, **kwargs).strip()
+
+
+def privileged(args):
+    subprocess.run(([] if os.geteuid() == 0 else ['sudo', '-n']) + args, check=True)
+
+
+def healthy(port):
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/health', timeout=3) as response:
+            return response.status == 200
+    except Exception:
+        return False
+
+
+def wait_healthy(port, seconds=40):
+    for _ in range(seconds):
+        if healthy(port):
+            return True
+        time.sleep(1)
+    return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Cập nhật 9router-go kèm bản Việt hóa đã kiểm thử')
+    parser.add_argument('--check', action='store_true', help='Chỉ kiểm tra, không cài đặt')
+    parser.add_argument('--request-build', action='store_true', help='Yêu cầu Actions kiểm tra và build bản upstream mới nhất')
+    parser.add_argument('--version', action='store_true', help='Hiện phiên bản Việt hóa đang cài')
+    options = parser.parse_args()
+    config = json.loads(CONFIG.read_text())
+    repo, service, port = config['repository'], config['service'], config['port']
+    manifest_path = Path('/usr/local/share/9router-go-vi/vi-build.json')
+    if options.version:
+        data = json.loads(manifest_path.read_text())
+        print('9router-go version ' + data['upstream_tag'][1:] + ' (linux/amd64) · Tiếng Việt')
+        print('Bản build: ' + data['release_tag'])
+        print('Cập nhật kèm Việt hóa: 9router-go update')
+        return
+    os.environ['GH_CONFIG_DIR'] = config['gh_config_dir']
+    state = Path(config['state_dir'])
+    state.mkdir(parents=True, exist_ok=True, mode=0o700)
+    lock = (state / 'update.lock').open('w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print('Một lượt cập nhật khác đang chạy; giữ nguyên bản hiện tại.')
+        return
+    if options.request_build:
+        subprocess.run(['gh', 'workflow', 'run', 'vi-build.yml', '--repo', repo, '--ref', 'main'], check=True)
+        print('Đã yêu cầu GitHub Actions build bản mới kèm tiếng Việt. Chỉ bản vượt kiểm thử mới được cài.')
+    releases = json.loads(command(['gh', 'api', f'repos/{repo}/releases?per_page=30']))
+    releases = [r for r in releases if not r['draft'] and r['tag_name'].startswith('vi-')]
+    if not releases:
+        print('Chưa có bản Việt hóa đã kiểm thử để cài; giữ nguyên bản hiện tại.')
+        return
+    latest = max(releases, key=lambda r: r['published_at'])
+    installed = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+    if installed.get('release_tag') == latest['tag_name']:
+        print('Đang dùng bản Việt hóa đã kiểm thử mới nhất: ' + latest['tag_name'])
+        return
+    with tempfile.TemporaryDirectory(prefix='download-', dir=state) as temp:
+        download = Path(temp)
+        subprocess.run(['gh', 'release', 'download', latest['tag_name'], '--repo', repo,
+                        '--dir', str(download), '--pattern', 'vi-build.json', '--pattern',
+                        '9router-go-linux-amd64', '--pattern', 'SHA256SUMS.txt'], check=True)
+        manifest = json.loads((download / 'vi-build.json').read_text())
+        if manifest.get('locale') != 'vi' or manifest.get('release_tag') != latest['tag_name']:
+            raise RuntimeError('Thông tin bản Việt hóa không hợp lệ')
+        if not REQUIRED_CHECKS.issubset(manifest.get('checks', [])):
+            raise RuntimeError('Bản build chưa có đủ kết quả kiểm thử bắt buộc')
+        candidate = download / '9router-go-linux-amd64'
+        with candidate.open('rb') as binary_file:
+            digest = hashlib.file_digest(binary_file, 'sha256').hexdigest()
+        expected = manifest['sha256']
+        checksums = (download / 'SHA256SUMS.txt').read_text().splitlines()
+        if digest != expected or f'{digest}  9router-go-linux-amd64' not in checksums:
+            raise RuntimeError('SHA-256 không khớp; không cài đặt')
+        print('Bản sẵn sàng: ' + latest['tag_name'] + '; SHA-256 đã khớp.')
+        if options.check:
+            return
+        if not healthy(port):
+            raise RuntimeError('Dịch vụ hiện tại chưa khỏe; dừng cập nhật để kiểm tra trước')
+        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+        backup = state / 'backups' / stamp
+        backup.mkdir(parents=True, mode=0o700)
+        (backup / 'vi-backup.json').write_text(json.dumps({'release_tag': latest['tag_name'], 'created_at': stamp}) + '\n')
+        real_binary = Path('/usr/local/lib/9router-go-vi/9router-go')
+        current = real_binary if real_binary.exists() else Path('/usr/local/bin/9router-go')
+        shutil.copy2(current, backup / '9router-go')
+        (backup / '9router-go').chmod(0o700)
+        if manifest_path.exists():
+            shutil.copy2(manifest_path, backup / 'vi-build.json')
+        database = Path(config['data_dir']) / 'db/data.sqlite'
+        if database.exists():
+            with sqlite3.connect('file:' + str(database) + '?mode=ro', uri=True) as source:
+                with sqlite3.connect(backup / 'data.sqlite') as target:
+                    source.backup(target)
+            (backup / 'data.sqlite').chmod(0o600)
+        wrapper = download / '9router-go-wrapper'
+        wrapper.write_text('#!/bin/sh\ncase "${1:-}" in\n  update) shift; exec /usr/bin/python3 /usr/local/lib/9router-go-vi/update-install.py --request-build "$@" ;;\n  version) exec /usr/bin/python3 /usr/local/lib/9router-go-vi/update-install.py --version ;;\nesac\nexec /usr/local/lib/9router-go-vi/9router-go "$@"\n')
+        old_wrapper = Path('/usr/local/bin/9router-go')
+        shutil.copy2(old_wrapper, backup / 'launcher')
+        print('Đang áp dụng bản Việt hóa; dịch vụ sẽ khởi động lại trong ít giây.')
+        privileged(['install', '-d', '/usr/local/lib/9router-go-vi', '/usr/local/share/9router-go-vi'])
+        privileged(['install', '-m', '0755', str(candidate), str(real_binary) + '.new'])
+        privileged(['mv', str(real_binary) + '.new', str(real_binary)])
+        privileged(['install', '-m', '0755', str(wrapper), '/usr/local/bin/9router-go.new'])
+        privileged(['mv', '/usr/local/bin/9router-go.new', '/usr/local/bin/9router-go'])
+        try:
+            privileged(['systemctl', 'restart', service])
+            if not wait_healthy(port):
+                raise RuntimeError('Bản mới không vượt qua kiểm tra sức khỏe')
+            version = command([str(real_binary), 'version'])
+            if manifest['upstream_tag'][1:] not in version:
+                raise RuntimeError('Phiên bản đang chạy không khớp bản build')
+        except Exception:
+            privileged(['install', '-m', '0755', str(backup / '9router-go'), str(real_binary) + '.rollback'])
+            privileged(['mv', str(real_binary) + '.rollback', str(real_binary)])
+            privileged(['install', '-m', '0755', str(backup / 'launcher'), '/usr/local/bin/9router-go'])
+            privileged(['systemctl', 'restart', service])
+            print('Bản mới có lỗi; đã khôi phục binary và lệnh khởi chạy trước đó. Bản sao SQLite được giữ riêng, chưa ghi đè dữ liệu đang dùng.')
+            raise
+        privileged(['install', '-m', '0644', str(download / 'vi-build.json'), str(manifest_path)])
+        print('Đã cài: ' + latest['tag_name'])
+        print('Bản sao lưu: ' + str(backup))
+        owned = sorted(p for p in (state / 'backups').iterdir()
+                       if p.is_dir() and (p / 'vi-backup.json').is_file())
+        for old in owned[:-3]:
+            shutil.rmtree(old)
+
+
+if __name__ == '__main__':
+    main()

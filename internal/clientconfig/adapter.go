@@ -35,6 +35,13 @@ type Options struct {
 	APIKey string
 	// Model is the model id the client should default to.
 	Model string
+	// Models registers the explicitly selected OpenCode models. Nil keeps the
+	// legacy single-Model contract; an empty list is not a valid selection.
+	Models []string
+	// ActiveModel distinguishes an omitted default from an explicitly cleared
+	// one. SubagentModel selects OpenCode's explorer independently.
+	ActiveModel   *string
+	SubagentModel string
 	// Tiers carries per-tier model overrides for claude (fable, opus, sonnet,
 	// haiku). A tier absent from this map has no value from this source.
 	Tiers map[string]string

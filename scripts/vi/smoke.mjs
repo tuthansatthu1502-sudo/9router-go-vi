@@ -1,0 +1,153 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+import { chromium } from 'playwright'
+
+const reportDir = path.resolve('vi-report')
+fs.mkdirSync(reportDir, { recursive: true })
+const browser = await chromium.launch({ headless: true })
+const results = []
+const routes = ['/dashboard/endpoint', '/dashboard/providers', '/dashboard/combos',
+  '/dashboard/usage', '/dashboard/quota', '/dashboard/token-saver', '/dashboard/cli-tools',
+  '/dashboard/profile', '/dashboard/security', '/dashboard/proxy-pools', '/dashboard/skills',
+  '/dashboard/media-providers/image', '/dashboard/media-providers/tts']
+
+function rss(pid) {
+  const value = fs.readFileSync(`/proc/${pid}/status`, 'utf8').match(/^VmRSS:\s+(\d+)/m)
+  return value ? Number(value[1]) * 1024 : null
+}
+
+async function run(binary, locale, port) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), '9router-vi-smoke-'))
+  const homeDir = path.join(dataDir, 'home')
+  const openCodeDir = path.join(homeDir, '.config', 'opencode')
+  fs.mkdirSync(openCodeDir, { recursive: true })
+  const openCodePath = path.join(openCodeDir, 'opencode.json')
+  fs.writeFileSync(openCodePath, JSON.stringify({
+    provider: {
+      other: { npm: 'test-only', models: { private: { name: 'Keep this' } } },
+      '9router': {
+        npm: '@ai-sdk/openai-compatible', name: 'Keep gateway options',
+        options: { apiKey: 'smoke-test-token', timeout: 12345 },
+        models: { 'previous-model': { name: 'Keep saved model', variants: { custom: { temperature: 0.2 } } } },
+      },
+    },
+    agent: { reviewer: { model: 'other/private' } },
+  }, null, 2))
+  const log = fs.openSync(path.join(dataDir, 'server.log'), 'w')
+  const server = spawn(path.resolve(binary), ['--auto-update=false'], {
+    env: { ...process.env, HOME: homeDir, USERPROFILE: homeDir, XDG_CONFIG_HOME: path.join(homeDir, '.config'), HOST: '127.0.0.1', PORT: String(port), DATA_DIR: dataDir, AUTO_UPDATE: 'false' },
+    stdio: ['ignore', log, log],
+  })
+  const origin = `http://127.0.0.1:${port}`
+  try {
+    for (let i = 0; i < 120; i++) {
+      if (server.exitCode !== null) throw new Error(`Gateway exited with ${server.exitCode}`)
+      try { if ((await fetch(origin + '/health')).ok) break } catch { /* startup */ }
+      if (i === 119) throw new Error('Gateway startup timed out')
+      await new Promise((resolve) => setTimeout(resolve, 500))
+    }
+    const samples = []
+    const errors = []
+    const externalAssets = new Set()
+    for (let i = 0; i < 3; i++) {
+      const context = await browser.newContext({ serviceWorkers: 'block' })
+      const page = await context.newPage()
+      page.on('pageerror', (error) => errors.push(String(error)))
+      page.on('request', (req) => {
+        if (['document', 'script', 'stylesheet', 'font', 'image'].includes(req.resourceType()) &&
+          /^https?:/.test(req.url()) && new URL(req.url()).origin !== origin) externalAssets.add(req.url())
+      })
+      await page.goto(origin + routes[0], { waitUntil: 'load' })
+      await page.locator('aside').waitFor({ timeout: 30000 })
+      const metrics = await page.evaluate(() => {
+        const nav = performance.getEntriesByType('navigation')[0]
+        const resources = performance.getEntriesByType('resource')
+        return {
+          bytesTransferred: nav.transferSize + resources.reduce((n, r) => n + r.transferSize, 0),
+          requests: resources.length + 1,
+          loadMs: Math.round(nav.loadEventEnd),
+          readyMs: Math.round(performance.now()),
+          lang: document.documentElement.lang,
+        }
+      })
+      if (locale === 'vi' && metrics.lang !== 'vi') throw new Error('Missing Vietnamese document language')
+      samples.push(metrics)
+      if (i === 0) {
+        const text = await page.locator('body').innerText()
+        if (locale === 'vi') {
+          for (const label of ['Cài đặt', 'Nhà cung cấp', 'Điểm truy cập']) {
+            if (!text.includes(label)) throw new Error(`Missing Vietnamese navigation label: ${label}`)
+          }
+          await page.evaluate(() => document.fonts.ready)
+          const vietnameseFont = await page.evaluate(() => performance.getEntriesByType('resource').some((r) => /inter-vietnamese/.test(r.name)))
+          if (!vietnameseFont) throw new Error('Vietnamese font subset was not served')
+        }
+        for (const route of routes) {
+          await page.goto(origin + route, { waitUntil: 'load' })
+          await page.locator('aside').waitFor()
+          if (locale === 'vi') await page.screenshot({ path: path.join(reportDir, route.split('/').pop() + '.png'), fullPage: true })
+        }
+        // Seed three gateway combos, select only two, and exercise the real
+        // dashboard -> HTTP handler -> JSONC writer path without any LLM call.
+        for (const name of ['vi-sync-one', 'vi-sync-two', 'vi-sync-unselected']) {
+          const response = await page.request.post(origin + '/api/combos', {
+            data: { name, models: ['oc/smoke-test-only'], strategy: 'fallback' },
+          })
+          if (!response.ok()) throw new Error('Could not seed test combo: ' + await response.text())
+        }
+        await page.goto(origin + '/dashboard/cli-tools', { waitUntil: 'load' })
+        await page.locator('[role="button"]').filter({ has: page.getByText('OpenCode', { exact: true }) }).click()
+        await page.getByTestId('opencode-select-models').click()
+        for (const value of ['vi-sync-one', 'vi-sync-two']) {
+          await page.locator(`button[value="${value}"]`).click()
+        }
+        await page.keyboard.press('Escape')
+        await page.getByTestId('opencode-active-model').selectOption('vi-sync-two')
+        await page.getByTestId('opencode-subagent-model').selectOption('vi-sync-one')
+        const applied = page.waitForResponse((response) => response.url().endsWith('/api/cli-tools/opencode-settings') && response.request().method() === 'POST')
+        await page.getByTestId('cli-tool-apply').click()
+        const appliedResponse = await applied
+        if (!appliedResponse.ok()) throw new Error('OpenCode apply failed: ' + await appliedResponse.text())
+        const config = JSON.parse(fs.readFileSync(openCodePath, 'utf8'))
+        const own = config.provider['9router']
+        const savedModels = Object.keys(own.models).sort()
+        if (JSON.stringify(savedModels) !== JSON.stringify(['previous-model', 'vi-sync-one', 'vi-sync-two'])) throw new Error('Applied models differ from explicit selection: ' + savedModels.join(', '))
+        if (config.model !== '9router/vi-sync-two' || config.agent.explorer.model !== '9router/vi-sync-one') throw new Error('OpenCode default or explorer model was not saved')
+        if (own.options.apiKey !== 'smoke-test-token' || own.options.timeout !== 12345 || own.models['previous-model'].variants.custom.temperature !== 0.2 || !config.provider.other) throw new Error('OpenCode custom settings were lost')
+        const readback = await page.request.get(origin + '/api/cli-tools/opencode-settings')
+        const readbackText = await readback.text()
+        if (readbackText.includes('smoke-test-token')) throw new Error('OpenCode GET exposed the stored token')
+        const state = JSON.parse(readbackText).currentConfig
+        if (state.activeModel !== 'vi-sync-two' || state.models.length !== 3) throw new Error('OpenCode settings read-back differs from the saved selection')
+        if (locale === 'vi') await page.screenshot({ path: path.join(reportDir, 'opencode-model-selection.png'), fullPage: true })
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.goto(origin + '/dashboard/profile', { waitUntil: 'load' })
+        if (locale === 'vi') {
+          await page.waitForFunction(() => /Cài đặt|Hiển thị/.test(document.body.innerText))
+          await page.screenshot({ path: path.join(reportDir, 'mobile-settings.png'), fullPage: true })
+        }
+      }
+      await context.close()
+    }
+    if (errors.length) throw new Error('Browser errors: ' + errors.join('\n'))
+    if (externalAssets.size) throw new Error('Third-party assets: ' + [...externalAssets].join(', '))
+    const result = { locale, binaryBytes: fs.statSync(binary).size, steadyRssBytes: rss(server.pid), samples }
+    results.push(result)
+    fs.writeFileSync(path.join(reportDir, 'smoke.json'), JSON.stringify({ results, routes, errors }, null, 2) + '\n')
+    console.log(JSON.stringify(result))
+  } finally {
+    server.kill('SIGTERM')
+    await new Promise((resolve) => server.exitCode !== null ? resolve() : server.once('exit', resolve))
+    fs.closeSync(log)
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+}
+
+try {
+  await run('../9router-go-en', 'en', 20571)
+  await run('../9router-go-linux-amd64', 'vi', 20572)
+} finally {
+  await browser.close()
+}

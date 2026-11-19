@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
+import { vietnamesePlugin } from './scripts/vi/plugin.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const appVersion = (() => {
@@ -18,7 +19,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
   },
-  plugins: [svelte(), tailwindcss()],
+  plugins: [vietnamesePlugin(), svelte(), tailwindcss()],
   server: {
     proxy: {
       '/api': 'http://localhost:20130',

@@ -14,6 +14,7 @@
     Wrench,
   } from 'lucide-svelte'
   import { copyToClipboard } from '../../lib/clipboard'
+  import OpenCodeModelSelection from './OpenCodeModelSelection.svelte'
   import {
     api,
     type APIKey,
@@ -56,6 +57,9 @@
   let customApiKey = $state('')
   let hasStoredApiKey = $state(false)
   let model = $state('')
+  let openCodeModels = $state<string[]>([])
+  let openCodeActiveModel = $state('')
+  let openCodeSubagentModel = $state('')
 
   // Claude Code specific
   let tierSonnet = $state('')
@@ -148,6 +152,11 @@
         }
 
         model = cfg.model || ''
+        if (toolId === 'opencode') {
+          openCodeModels = cfg.models || []
+          openCodeActiveModel = cfg.activeModel || ''
+          openCodeSubagentModel = cfg.subagentModel || ''
+        }
         if (cfg.tiers) {
           tierSonnet = cfg.tiers.sonnet || ''
           tierOpus = cfg.tiers.opus || ''
@@ -186,6 +195,10 @@
       message = { type: 'error', text: 'Base URL is required' }
       return
     }
+    if (toolId === 'opencode' && openCodeModels.length === 0) {
+      message = { type: 'error', text: 'Select at least one model for OpenCode.' }
+      return
+    }
 
     applying = true
     try {
@@ -195,6 +208,12 @@
       }
       if (effectiveApiKey) {
         payload.apiKey = effectiveApiKey
+      }
+      if (toolId === 'opencode') {
+        delete payload.model
+        payload.models = openCodeModels
+        payload.activeModel = openCodeActiveModel
+        payload.subagentModel = openCodeSubagentModel
       }
 
       if (toolId === 'claude') {
@@ -258,6 +277,9 @@
         selectedApiKey = apiKeys[0]?.key || ''
         customApiKey = ''
         model = ''
+        openCodeModels = []
+        openCodeActiveModel = ''
+        openCodeSubagentModel = ''
         tierSonnet = ''
         tierOpus = ''
         tierHaiku = ''
@@ -564,6 +586,13 @@
             {/if}
           </div>
         </div>
+      {:else if toolId === 'opencode'}
+        <OpenCodeModelSelection
+          bind:models={openCodeModels}
+          bind:activeModel={openCodeActiveModel}
+          bind:subagentModel={openCodeSubagentModel}
+          disabled={applying || resetting}
+        />
       {:else}
         <!-- GENERIC CLI TOOLS MODEL SELECTOR (Codex, OpenCode, Droid, Cline, Pi, OMP...) -->
         <div class="p-3.5 rounded-xl bg-surface-2/70 border border-border/80 space-y-2">
@@ -609,6 +638,7 @@
         <button
           type="button"
           onclick={handleApply}
+          data-testid="cli-tool-apply"
           disabled={applying || resetting}
           class="w-full sm:w-auto flex items-center justify-center gap-1.5 px-5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-md transition cursor-pointer disabled:opacity-50"
         >

@@ -33,6 +33,9 @@ type cliToolSettingsRequest struct {
 	BaseURL           string            `json:"baseUrl"`
 	APIKey            string            `json:"apiKey"`
 	Model             string            `json:"model"`
+	Models            []string          `json:"models"`
+	ActiveModel       *string           `json:"activeModel"`
+	SubagentModel     string            `json:"subagentModel"`
 	Tiers             map[string]string `json:"tiers"`
 	AutoCompactWindow string            `json:"autoCompactWindow"`
 }
@@ -162,6 +165,12 @@ func (h *CLIToolHandler) HandleCLIToolGet(w http.ResponseWriter, r *http.Request
 	}
 	if len(current) > 0 {
 		resp["currentConfig"] = current
+		if adapter.ID() == "opencode" {
+			resp["opencode"] = map[string]any{
+				"models": current["models"], "activeModel": current["activeModel"],
+				"baseURL": current["baseUrl"],
+			}
+		}
 	}
 	handlerutil.WriteJSON(w, http.StatusOK, resp)
 }
@@ -206,12 +215,30 @@ func (h *CLIToolHandler) HandleCLIToolPost(w http.ResponseWriter, r *http.Reques
 		BaseURL:           baseURL,
 		APIKey:            strings.TrimSpace(req.APIKey),
 		Model:             strings.TrimSpace(req.Model),
+		Models:            req.Models,
+		ActiveModel:       req.ActiveModel,
+		SubagentModel:     strings.TrimSpace(req.SubagentModel),
 		Tiers:             req.Tiers,
 		AutoCompactWindow: strings.TrimSpace(req.AutoCompactWindow),
 	}
-	h.attachModelLimits(r.Context(), &opts, opts.Model, req.Tiers["fable"], req.Tiers["opus"], req.Tiers["sonnet"], req.Tiers["haiku"])
+	models := []string{opts.Model, req.Tiers["fable"], req.Tiers["opus"], req.Tiers["sonnet"], req.Tiers["haiku"]}
+	if adapter.ID() == "opencode" {
+		if req.Models != nil && len(req.Models) == 0 {
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, "at least one model is required")
+			return
+		}
+		models = append(models, req.Models...)
+		for i, model := range models {
+			models[i] = strings.TrimPrefix(strings.TrimSpace(model), "9router/")
+		}
+	}
+	h.attachModelLimits(r.Context(), &opts, models...)
 	result, err := adapter.Apply(opts)
 	if err != nil {
+		if errors.Is(err, clientconfig.ErrUnsupportedStructure) {
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

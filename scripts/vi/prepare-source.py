@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Build only a published, main-merged upstream release plus the VI overlay."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+REPO = 'luqman-v1/9router-go'
+
+
+def api(endpoint):
+    return json.loads(subprocess.check_output(['gh', 'api', endpoint]))
+
+
+def apply_feature_overlay(dest, overlay_sha):
+    manifest = json.loads((ROOT / 'scripts/vi/feature-overlay.json').read_text())
+    files = manifest['files']
+    if not files or any(Path(p).is_absolute() or '..' in Path(p).parts for p in files):
+        raise SystemExit('Invalid feature overlay manifest')
+    patch = subprocess.check_output(['git', 'diff', '--binary', manifest['base_commit'],
+                                     overlay_sha, '--', *files], cwd=ROOT)
+    if not patch:
+        raise SystemExit('OpenCode feature overlay is empty; refusing an incomplete build')
+    command = ['git', 'apply', '--directory=' + dest.name]
+    # Never replace an updated upstream file with our older copy. Context must
+    # still match; an incompatible release needs a reviewed overlay update.
+    subprocess.run(command + ['--check', '-'], cwd=ROOT, input=patch, check=True)
+    subprocess.run(command + ['-'], cwd=ROOT, input=patch, check=True)
+
+
+def main():
+    tag = os.environ.get('SOURCE_TAG', '').strip()
+    releases = [r for r in api(f'repos/{REPO}/releases?per_page=100') if not r['draft']]
+    if not tag:
+        tag = max(releases, key=lambda r: r['published_at'])['tag_name']
+    if not re.fullmatch(r'v\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.+-]+)?', tag):
+        raise SystemExit('Invalid source tag')
+    release = api(f'repos/{REPO}/releases/tags/{tag}')
+    if release['draft']:
+        raise SystemExit('Draft upstream release is not permitted')
+    version = tag[1:]
+    # A published release is necessary but not sufficient: enforce the repo's
+    # merged-only rule by checking ancestry against upstream main.
+    subprocess.run(['git', 'fetch', '--no-tags', 'https://github.com/' + REPO + '.git',
+                    f'refs/tags/{tag}:refs/vi-source/{tag}', 'refs/heads/main:refs/vi-source/main'], check=True)
+    ref = f'refs/vi-source/{tag}'
+    subprocess.run(['git', 'merge-base', '--is-ancestor', ref, 'refs/vi-source/main'], check=True)
+    sha = subprocess.check_output(['git', 'rev-parse', ref + '^{commit}'], text=True).strip()
+    overlay_sha = os.environ.get('GITHUB_SHA', subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip())
+    dest = ROOT / 'vi-source'
+    if dest.exists():
+        raise SystemExit('vi-source must be a new build directory')
+    with tempfile.TemporaryDirectory() as temp:
+        archive = Path(temp) / 'source.tar'
+        with archive.open('wb') as output:
+            subprocess.run(['git', 'archive', '--format=tar', ref], stdout=output, check=True)
+        dest.mkdir()
+        with tarfile.open(archive) as source:
+            source.extractall(dest, filter='data')
+    if (dest / 'VERSION').read_text().strip() != version:
+        raise SystemExit('Published tag and VERSION disagree')
+    apply_feature_overlay(dest, overlay_sha)
+    for relative in ['web/scripts/vi', 'scripts/vi']:
+        shutil.copytree(ROOT / relative, dest / relative, dirs_exist_ok=True)
+    vite = dest / 'web/vite.config.ts'
+    value = vite.read_text()
+    if "import { defineConfig } from 'vite'" not in value or 'plugins: [svelte(),' not in value:
+        raise SystemExit('Upstream Vite configuration changed; review the VI integration')
+    value = value.replace("import { defineConfig } from 'vite'", "import { defineConfig } from 'vite'\nimport { vietnamesePlugin } from './scripts/vi/plugin.mjs'")
+    value = value.replace('plugins: [svelte(),', 'plugins: [vietnamesePlugin(), svelte(),')
+    vite.write_text(value)
+    provenance = {'locale': 'vi', 'upstream_repo': REPO, 'upstream_tag': tag,
+                  'upstream_sha': sha, 'overlay_sha': overlay_sha,
+                  'upstream_prerelease': release['prerelease']}
+    (dest / 'vi-provenance.json').write_text(json.dumps(provenance, indent=2) + '\n')
+    with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+        out.write(f'tag={tag}\nversion={version}\nsha={sha}\n')
+    print(json.dumps(provenance))
+
+
+if __name__ == '__main__':
+    main()

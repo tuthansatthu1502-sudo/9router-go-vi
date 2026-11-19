@@ -1,0 +1,11 @@
+[Unit]
+Description=Check tested Vietnamese 9router-go releases hourly
+
+[Timer]
+OnBootSec=10min
+OnCalendar=hourly
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,6 @@
+### OpenCode: apply selected models from CLI Tools
+
+- Port the multi-model OpenCode settings contract and selection workflow from merged `decolua/9router@1855aa44473e88feac9d3f131b9c0c5fc9706b68` (`src/app/api/cli-tools/opencode-settings/route.js` and `OpenCodeToolCard.js`). Select models and a default/explorer model in the Svelte CLI Tools editor, then apply directly to the config on the gateway host.
+- Merge only selected entries. Preserve existing models, stored API keys when omitted, provider options, tuned reasoning variants, JSONC comments and unrelated settings. Keep the gateway's resolved context/output limits for every selected model; do not change provider routing or model registrations.
+- Regression coverage checks multi-model read/write, independent defaults, an explicit cleared default, legacy requests, idempotence, backups, malformed config refusal, credential redaction and foreign explorer preservation. Build and verification run on GitHub Actions.
+- Deliberate preservation improvement over the upstream writer: use the native JSONC splicer rather than reserializing the whole file or replacing custom model attributes. Omitting a model does not delete it; the editor states that Apply adds/updates selected entries.

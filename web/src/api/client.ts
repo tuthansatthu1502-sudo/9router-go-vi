@@ -565,6 +565,9 @@ export interface CliToolSettingsResponse {
     apiKey?: string
     hasApiKey?: boolean
     model?: string
+    models?: string[]
+    activeModel?: string
+    subagentModel?: string
     tiers?: Record<string, string>
     autoCompactWindow?: string | number
   }
@@ -575,6 +578,9 @@ export interface CliToolSettingsApplyPayload {
   baseUrl: string
   apiKey?: string
   model?: string
+  models?: string[]
+  activeModel?: string
+  subagentModel?: string
   tiers?: Record<string, string>
   autoCompactWindow?: string
 }
