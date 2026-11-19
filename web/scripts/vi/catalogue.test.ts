@@ -94,6 +94,7 @@ describe('Vietnamese build overlay', () => {
     const source = `<script>
       let saved = true
       let unsafeReason = $derived(saved ? 'Change the default password' : 'Enable login')
+      let selectedProviderLabel = $derived(saved ? 'All providers' : 'Selected provider')
       const backupNote = 'Backup saved'
       let notice = { type: 'success', text: 'Settings applied' }
       const payload = { type: 'text', text: 'Settings applied' }
@@ -103,10 +104,12 @@ describe('Vietnamese build overlay', () => {
     const output = localize(source, 'Notice.svelte', {
       'Change the default password': 'Hãy đổi mật khẩu mặc định',
       'Enable login': 'Bật đăng nhập', 'Backup saved': 'Đã lưu bản sao',
+      'All providers': 'Mọi nhà cung cấp', 'Selected provider': 'Nhà cung cấp đã chọn',
       'Settings applied': 'Đã áp dụng cài đặt',
       'Keep saved token': 'Giữ token đã lưu', 'Enter a token': 'Nhập token',
     })
     expect(output).toContain('Hãy đổi mật khẩu mặc định')
+    expect(output).toContain('saved ? "Mọi nhà cung cấp" : "Nhà cung cấp đã chọn"')
     expect(output).toContain('Đã lưu bản sao')
     expect(output).toContain('text: "Đã áp dụng cài đặt"')
     expect(output).toContain("const payload = { type: 'text', text: 'Settings applied' }")

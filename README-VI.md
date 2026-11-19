@@ -5,7 +5,7 @@ Bản phân phối riêng dựa trên các **bản phát hành đã công bố**
 ## Phạm vi dịch
 
 - Nhãn, hướng dẫn, thông báo của giao diện Svelte và định dạng hiển thị ngày giờ.
-- Danh mục `web/scripts/vi/vi.json`; các câu đã rà thủ công nằm trong `reviewed.json` và luôn được ưu tiên khi nhập bản dịch nháp.
+- Danh mục `web/scripts/vi/vi.json`; các câu đã rà thủ công nằm trong `reviewed.json` và `reviewed-quality.json`, luôn được ưu tiên khi nhập bản dịch nháp.
 - Giữ nguyên tên sản phẩm, mã nhà cung cấp/mô hình, tên trường API, URL, mã lệnh, dữ liệu người dùng và nội dung do nhà cung cấp trả về.
 - Thông báo lỗi thô từ dịch vụ ngoài và nhật ký kỹ thuật có thể giữ nguyên ngôn ngữ gốc để tra cứu.
 
@@ -31,3 +31,5 @@ Chỉ phát hành private; tải bằng GitHub CLI đã đăng nhập. Không đ
 ## Bổ sung bản dịch khi upstream đổi giao diện
 
 Chạy `Vietnamese catalogue`, hoặc dùng báo cáo thiếu của lượt build định kỳ. Có thể tạo nháp bằng tùy chọn `translate`, tiếp tục cache bằng `resume_run`. Rà câu trong ngữ cảnh tệp/dòng được ghi trong `strings.json`; sửa thuật ngữ và cảnh báo trước khi nhập bằng `python3 scripts/vi/apply-review.py <vi-draft.json>`. Commit danh mục và chạy lại workflow build. Không đánh dấu đã rà chỉ dựa vào việc máy dịch tạo đủ khóa.
+
+Để nhập các câu vừa rà thủ công vào cả danh mục và lớp ưu tiên, dùng `python3 scripts/vi/apply-review.py --reviewed <cac-cau-da-ra.json>`. Báo cáo độ phủ kiểm tra cả nhãn, gợi ý động, cảnh báo và thông báo thao tác; kiểm thử Chromium còn xác nhận thông báo lưu cấu hình OpenCode và hướng dẫn giữ token đã được dịch.
