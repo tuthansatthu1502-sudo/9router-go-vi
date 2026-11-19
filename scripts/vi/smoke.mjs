@@ -97,6 +97,7 @@ async function run(binary, locale, port) {
             await page.getByText('Chưa ghi nhận yêu cầu nào', { exact: true }).waitFor()
           }
           if (locale === 'vi' && route === '/dashboard/skills') {
+            await page.getByRole('heading', { name: '9router-go (Bắt đầu)', exact: true }).waitFor()
             await page.getByRole('heading', { name: 'Tạo hình ảnh', exact: true }).waitFor()
             await page.getByText(/^Hãy đọc và sử dụng kỹ năng này:/).first().waitFor()
           }
@@ -145,12 +146,16 @@ async function run(binary, locale, port) {
         }
         await page.setViewportSize({ width: 390, height: 844 })
         if (locale === 'vi') {
+          await page.goto(origin + '/dashboard/cli-tools', { waitUntil: 'load' })
+          await page.locator('[role="button"]').filter({ has: page.getByText('OpenCode', { exact: true }) }).click()
+          await page.getByTestId('opencode-active-model').selectOption('vi-sync-two')
           const dialog = page.getByTestId('cli-tool-dialog')
           const bounds = await dialog.boundingBox()
           if (!bounds || bounds.x < 0 || bounds.y < 0 || bounds.x + bounds.width > 390 || bounds.y + bounds.height > 844) throw new Error('OpenCode dialog exceeds the mobile viewport')
           await page.getByTestId('cli-tool-apply').scrollIntoViewIfNeeded()
-          if (!await page.getByTestId('cli-tool-apply').isVisible()) throw new Error('OpenCode apply button is inaccessible on mobile')
+          await page.getByTestId('cli-tool-apply').click({ trial: true })
           await dialog.evaluate((element) => { element.scrollTop = 0 })
+          await dialog.getByRole('heading', { name: 'OpenCode', exact: false }).click({ trial: true })
           await page.screenshot({ path: path.join(reportDir, 'mobile-opencode.png'), fullPage: true })
         }
         await page.goto(origin + '/dashboard/profile', { waitUntil: 'load' })

@@ -143,4 +143,13 @@ describe('Vietnamese build overlay', () => {
     expect(output).toContain('>git diff</button>')
     expect(output).toContain('placeholder="us-east-1"')
   })
+
+  test('distinguishes a product display label from executable commands', () => {
+    const source = '<script>const skill = { label: "9router-go (Entry)" }</script><p>{skill.label}</p><button>9router-go update</button><button>9router-go --port 20130</button>'
+    const output = localize(source, 'Skill.svelte', { '9router-go (Entry)': '9router-go (Bắt đầu)' })
+    expect(output).toContain('label: "9router-go (Bắt đầu)"')
+    expect(output).toContain('>9router-go update</button>')
+    expect(output).toContain('>9router-go --port 20130</button>')
+    compile(output, { filename: 'Skill.svelte' })
+  })
 })

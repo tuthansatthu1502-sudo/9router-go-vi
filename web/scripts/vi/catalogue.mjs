@@ -20,7 +20,7 @@ export function isHumanText(s) {
   return /[A-Za-z]/.test(v.replace(/__VI_EXPR_\d+__/g, '')) && !noText.test(v) && !utilityClasses.test(v) &&
     !/^[\w-]+\/[\w/.:-]+$/.test(v) && !/^[\w-]+:[\w.-]+$/.test(v) &&
     !/^[a-z\d]+(?:[-_][a-z\d]+)+$/.test(v) &&
-    !/^(?:git|npm|npx|bun|docker|curl|wget|pip3?|uv|apt|sudo|go|python3?|node|9router-go)\s+/.test(v) &&
+    !/^(?:git|npm|npx|bun|docker|curl|wget|pip3?|uv|apt|sudo|go|python3?|node|9router-go)\s+(?!\()/.test(v) &&
     !/^(?:px|rem|em|rgb|rgba|hsl)\(/.test(v)
 }
 
