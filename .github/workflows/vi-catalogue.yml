@@ -1,8 +1,18 @@
 name: Vietnamese catalogue
 on:
   workflow_dispatch:
+    inputs:
+      translate:
+        description: Generate machine translation drafts for review
+        type: boolean
+        default: false
+      resume_run:
+        description: Previous catalogue run to resume
+        type: string
+        default: ''
 permissions:
   contents: read
+  actions: read
 jobs:
   extract:
     runs-on: ubuntu-latest
@@ -17,6 +27,19 @@ jobs:
         working-directory: web
       - run: bun test scripts/vi/catalogue.test.ts
         working-directory: web
+      - uses: actions/download-artifact@v4
+        if: inputs.resume_run != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.resume_run }}
+          name: vietnamese-catalogue
+          path: previous-catalogue
+      - name: Resume translation cache
+        if: inputs.resume_run != ''
+        run: cp previous-catalogue/vi-draft.json web/vi-report/vi-draft.json
+      - name: Generate translation draft
+        if: inputs.translate
+        run: python3 scripts/vi/bootstrap.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

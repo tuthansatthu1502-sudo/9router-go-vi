@@ -207,5 +207,22 @@
   "Speech To Text": "Giọng nói thành văn bản",
   "Web Fetch & Search": "Truy xuất & tìm kiếm web",
   "Proxy Pools": "Nhóm proxy",
-  "Skills": "Kỹ năng"
+  "Skills": "Kỹ năng",
+  "s": "",
+  "es": "",
+  "MCP": "MCP",
+  "API": "API",
+  "HTTP": "HTTP",
+  "HTTPS": "HTTPS",
+  "JSON": "JSON",
+  "OAuth": "OAuth",
+  "CLI": "CLI",
+  "KPI": "KPI",
+  "SSO / OIDC / SAML": "SSO / OIDC / SAML",
+  "Video": "Video",
+  "System One": "System One",
+  "9router-go": "9router-go",
+  "ID": "ID",
+  "URL": "URL",
+  "UTF-8": "UTF-8"
 }

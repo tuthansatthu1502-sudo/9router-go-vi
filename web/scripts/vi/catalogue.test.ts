@@ -71,4 +71,12 @@ describe('Vietnamese build overlay', () => {
     const targets = collect(source, 'Branches.svelte')
     expect(targets.map((t: { key: string }) => t.key).sort()).toEqual(['Disabled', 'Enabled'])
   })
+
+  test('translates display branches nested inside a message template', () => {
+    const source = '<script>function run(n) { alert(`${n} connection${n === 1 ? "" : "s"} saved`) }</script>'
+    const vi = { '__VI_EXPR_0__ connection__VI_EXPR_1__ saved': 'Đã lưu __VI_EXPR_0__ kết nối__VI_EXPR_1__', s: '' }
+    const output = localize(source, 'Plural.svelte', vi)
+    expect(output).toContain('`Đã lưu ${n} kết nối${n === 1 ? "" : ""}`')
+    compile(output, { filename: 'Plural.svelte' })
+  })
 })

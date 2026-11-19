@@ -36,6 +36,7 @@ export function collect(source, filename) {
       start, end, key, kind, expressions,
       leading: kind === 'html' ? '' : (text.match(/^\s+/)?.[0] ?? ''),
       trailing: kind === 'html' ? '' : (text.match(/\s+$/)?.[0] ?? ''),
+      nested: expressions.flatMap((e) => collect(`<p>{${e}}</p>`, 'Expression.svelte')),
     })
   }
   function tsPart(code, offset) {
@@ -172,9 +173,17 @@ export function localize(source, filename, catalogue, strict = true) {
     const before = [...target.key.matchAll(/__VI_EXPR_\d+__/g)].map((m) => m[0]).sort()
     const after = [...value.matchAll(/__VI_EXPR_\d+__/g)].map((m) => m[0]).sort()
     if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error(`Interpolation mismatch: ${target.key}`)
-    out = out.slice(0, target.start) + renderTarget(target, value) + out.slice(target.end)
+    const translated = { ...target, expressions: target.expressions.map((e) => {
+      const wrapped = localize(`<p>{${e}}</p>`, 'Expression.svelte', catalogue, strict)
+      return wrapped.slice(4, -5)
+    }) }
+    out = out.slice(0, target.start) + renderTarget(translated, value) + out.slice(target.end)
   }
   return out
+}
+
+export function flattenTargets(targets) {
+  return targets.flatMap((t) => [t, ...flattenTargets(t.nested ?? [])])
 }
 
 export function sourceFiles(root) {
