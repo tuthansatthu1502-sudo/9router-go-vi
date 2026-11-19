@@ -90,6 +90,31 @@ describe('Vietnamese build overlay', () => {
     compile(output, { filename: 'Theme.svelte' })
   })
 
+  test('translates derived warnings, notice text and dynamic attributes without changing request text', () => {
+    const source = `<script>
+      let saved = true
+      let unsafeReason = $derived(saved ? 'Change the default password' : 'Enable login')
+      const backupNote = 'Backup saved'
+      let notice = { type: 'success', text: 'Settings applied' }
+      const payload = { type: 'text', text: 'Settings applied' }
+    </script>
+    <input placeholder={saved ? 'Keep saved token' : 'Enter a token'} />
+    <p title={saved ? 'Settings applied' : 'Enable login'}>{unsafeReason} {notice.text} {backupNote}</p>`
+    const output = localize(source, 'Notice.svelte', {
+      'Change the default password': 'Hãy đổi mật khẩu mặc định',
+      'Enable login': 'Bật đăng nhập', 'Backup saved': 'Đã lưu bản sao',
+      'Settings applied': 'Đã áp dụng cài đặt',
+      'Keep saved token': 'Giữ token đã lưu', 'Enter a token': 'Nhập token',
+    })
+    expect(output).toContain('Hãy đổi mật khẩu mặc định')
+    expect(output).toContain('Đã lưu bản sao')
+    expect(output).toContain('text: "Đã áp dụng cài đặt"')
+    expect(output).toContain("const payload = { type: 'text', text: 'Settings applied' }")
+    expect(output).toContain('placeholder={saved ? "Giữ token đã lưu" : "Nhập token"}')
+    expect(output).toContain('title={saved ? "Đã áp dụng cài đặt" : "Bật đăng nhập"}')
+    compile(output, { filename: 'Notice.svelte' })
+  })
+
   test('rejects altered documented placeholders and shell commands remain verbatim', () => {
     const source = '<p>Use &#123;&#123;prompt&#125;&#125; here</p><button>git diff</button><input placeholder="us-east-1" />'
     expect(() => localize(source, 'Examples.svelte', { 'Use {{prompt}} here': 'Dùng {{lời nhắc}} tại đây' })).toThrow('Technical example changed')

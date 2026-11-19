@@ -85,6 +85,7 @@ async function run(binary, locale, port) {
           for (const label of ['Cài đặt', 'Nhà cung cấp', 'Điểm truy cập']) {
             if (!text.includes(label)) throw new Error(`Missing Vietnamese navigation label: ${label}`)
           }
+          if (text.includes('Change the default dashboard password')) throw new Error('Tunnel security warning was not localized')
           await page.evaluate(() => document.fonts.ready)
           const vietnameseFont = await page.evaluate(() => performance.getEntriesByType('resource').some((r) => /inter-vietnamese/.test(r.name)))
           if (!vietnameseFont) throw new Error('Vietnamese font subset was not served')
@@ -104,6 +105,7 @@ async function run(binary, locale, port) {
         }
         await page.goto(origin + '/dashboard/cli-tools', { waitUntil: 'load' })
         await page.locator('[role="button"]').filter({ has: page.getByText('OpenCode', { exact: true }) }).click()
+        if (locale === 'vi') await page.getByPlaceholder('Để trống để giữ token đã lưu…').waitFor()
         await page.getByTestId('opencode-select-models').click()
         for (const value of ['vi-sync-one', 'vi-sync-two']) {
           await page.locator(`button[value="${value}"]`).click()
@@ -115,6 +117,7 @@ async function run(binary, locale, port) {
         await page.getByTestId('cli-tool-apply').click()
         const appliedResponse = await applied
         if (!appliedResponse.ok()) throw new Error('OpenCode apply failed: ' + await appliedResponse.text())
+        if (locale === 'vi') await page.getByText(/Đã áp dụng cài đặt vào cấu hình OpenCode!/).waitFor()
         const config = JSON.parse(fs.readFileSync(openCodePath, 'utf8'))
         const own = config.provider['9router']
         const savedModels = Object.keys(own.models).sort()

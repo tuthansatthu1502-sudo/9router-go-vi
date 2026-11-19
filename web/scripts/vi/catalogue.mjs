@@ -6,10 +6,11 @@ import ts from 'typescript'
 import { parse } from 'svelte/compiler'
 
 const UI = /^(?:label|title|description|hint|tooltip|placeholder|message|heading|caption|subtitle|emptyText|emptyTitle|emptyDescription|helpText|confirmText|cancelText|submitLabel|errorMessage|successMessage|statusText|detail)$/i
-const MESSAGE = /(?:^error$|errorMessage|successMessage|statusMessage|loadingText|emptyMessage|notificationMessage|confirmMessage|displayText|buttonLabel|copyLabel|statusLabel)$/i
+const MESSAGE = /(?:^error$|errorMessage|successMessage|statusMessage|loadingText|emptyMessage|notificationMessage|confirmMessage|displayText|buttonLabel|copyLabel|statusLabel|Reason|Note)$/i
 const ATTR = /^(?:title|placeholder|aria-label|alt|label|description|hint|tooltip|emptyText|emptyTitle|emptyDescription|confirmText|cancelText|submitLabel|heading|subtitle)$/i
 const DISPLAY = /(?:label|title|description|message|timeAgo|relativeTime|formatAge|fmtAge|formatDuration|fmtDuration|formatTime|formatDate|displayStatus)$/i
 const CODE_TAGS = new Set(['pre', 'code', 'script', 'style', 'svelte:options'])
+const NOTICE_TYPES = new Set(['success', 'error', 'warning', 'info'])
 const noText = /^(?:https?:|wss?:|\/|\.\/|\.\.\/|#[\da-f]{3,8}\b|[A-Z][A-Z_\d]*=|[a-z\d_-]+\.[a-z\d_-]+(?:\.[a-z]+)?$)/i
 const utilityClasses = /^(?:(?:[\w-]+:)*(?:text|bg|border|ring|shadow|font|rounded|p[trblxy]?|m[trblxy]?|w|h|min-w|max-w|min-h|max-h|gap|space-[xy]|opacity)-\S+)(?:\s+(?:[\w-]+:)*(?:text|bg|border|ring|shadow|font|rounded|p[trblxy]?|m[trblxy]?|w|h|min-w|max-w|min-h|max-h|gap|space-[xy]|opacity)-\S+)*$/
 export const normalize = (s) => s.replace(/\s+/g, ' ').trim()
@@ -65,12 +66,18 @@ export function collect(source, filename) {
         display(node.left); display(node.right)
       } else if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) {
         display(node.expression)
-      } else if (ts.isCallExpression(node) && /^\$state(?:\.raw)?$/.test(node.expression.getText(file))) {
+      } else if (ts.isCallExpression(node) && /^(?:\$state(?:\.raw)?|\$derived)$/.test(node.expression.getText(file))) {
         display(node.arguments[0])
       }
     }
     function visit(node) {
       if (ts.isPropertyAssignment(node) && UI.test(node.name.getText(file).replace(/^['"]|['"]$/g, ''))) display(node.initializer)
+      if (ts.isPropertyAssignment(node) && node.name.getText(file).replace(/^['"]|['"]$/g, '') === 'text' && ts.isObjectLiteralExpression(node.parent)) {
+        const notice = node.parent.properties.some((property) => ts.isPropertyAssignment(property) &&
+          property.name.getText(file).replace(/^['"]|['"]$/g, '') === 'type' &&
+          ts.isStringLiteral(property.initializer) && NOTICE_TYPES.has(property.initializer.text))
+        if (notice) display(node.initializer)
+      }
       if ((ts.isVariableDeclaration(node) || ts.isBindingElement(node)) && node.initializer && MESSAGE.test(node.name.getText(file))) display(node.initializer)
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && MESSAGE.test(node.left.getText(file))) display(node.right)
       if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
@@ -132,8 +139,8 @@ export function collect(source, filename) {
       }
       if (node.type === 'ExpressionTag') { if (!skip) expression(node.expression); return }
       if (node.type === 'Attribute') {
-        if (!skip && ATTR.test(node.name) && Array.isArray(node.value)) {
-          for (const v of node.value) {
+        if (!skip && ATTR.test(node.name) && node.value) {
+          for (const v of Array.isArray(node.value) ? node.value : [node.value]) {
             if (v.type === 'Text') add(v.start, v.end, v.data, 'html')
             else if (v.type === 'ExpressionTag') expression(v.expression)
           }
