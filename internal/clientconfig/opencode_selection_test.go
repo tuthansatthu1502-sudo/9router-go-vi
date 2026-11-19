@@ -48,10 +48,10 @@ func TestOpenCodeMultiModelMergePreservesConfiguration(t *testing.T) {
 `)
 	opts := Options{
 		Home: home, BaseURL: "http://localhost:20128",
-		Models: []string{"glm/glm-5.3", "9router/ag/claude-sonnet-5-5"},
+		Models:      []string{"glm/glm-5.3", "9router/ag/claude-sonnet-5-5"},
 		ActiveModel: lo.ToPtr("ag/claude-sonnet-5-5"), SubagentModel: "glm/glm-5.3",
 		ModelLimits: map[string]ModelLimits{
-			"glm/glm-5.3": {ContextWindow: 200000, MaxOutput: 32000},
+			"glm/glm-5.3":          {ContextWindow: 200000, MaxOutput: 32000},
 			"ag/claude-sonnet-5-5": {ContextWindow: 1000000, MaxOutput: 64000},
 		},
 	}

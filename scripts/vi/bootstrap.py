@@ -5,6 +5,7 @@ import re
 import time
 import urllib.parse
 import urllib.request
+import urllib.error
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,7 +75,10 @@ def restore(value, parts):
 
 def translate(batch):
     protected = [protect(s) for s in batch]
-    text = '\n'.join(f'ZZROW{i:04d}ZZ {item[0]}' for i, item in enumerate(protected))
+    # Markers need their own lines: translation may reorder an inline marker
+    # after a short label ("ZZROW... Enabled" -> "Đã bật ZZROW...").
+    text = '\n'.join(f'ZZROW{i:04d}ZZ\n{item[0]}\n' for i, item in enumerate(protected))
+    text += f'\nZZROW{len(protected):04d}ZZ'
     query = urllib.parse.urlencode({'client': 'gtx', 'sl': 'en', 'tl': 'vi', 'dt': 't', 'q': text})
     req = urllib.request.Request('https://translate.googleapis.com/translate_a/single?' + query,
                                  headers={'User-Agent': 'Mozilla/5.0'})
@@ -82,11 +86,11 @@ def translate(batch):
         data = json.load(response)
     output = ''.join(part[0] for part in data[0] if part[0])
     matches = list(re.finditer(r'ZZ\s*ROW\s*(\d+)\s*ZZ', output, re.I))
-    if len(matches) != len(batch) or [int(m[1]) for m in matches] != list(range(len(batch))):
+    if len(matches) != len(batch) + 1 or [int(m[1]) for m in matches] != list(range(len(batch) + 1)):
         raise ValueError('row markers mismatch')
     result = {}
-    for i, match in enumerate(matches):
-        end = matches[i + 1].start() if i + 1 < len(matches) else len(output)
+    for i, match in enumerate(matches[:-1]):
+        end = matches[i + 1].start()
         translated = restore(output[match.end():end].strip(), protected[i][1])
         before = sorted(re.findall(r'__VI_EXPR_\d+__', batch[i]))
         after = sorted(re.findall(r'__VI_EXPR_\d+__', translated))
@@ -117,6 +121,12 @@ def main():
     for index, batch in enumerate(batches):
         try:
             draft.update(translate(batch))
+        except urllib.error.HTTPError as error:
+            if error.code == 429:
+                save(draft)
+                raise SystemExit('Translation service rate limited the draft; saved progress, no retries')
+            failures.extend(s for s in batch if s not in draft)
+            print(f'Batch {index + 1}: HTTP {error.code}', flush=True)
         except Exception as error:
             print(f'Batch {index + 1}: {type(error).__name__}: {error}', flush=True)
             # Keep each successful child; one malformed marker cannot discard

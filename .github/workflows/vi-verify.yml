@@ -31,12 +31,18 @@ jobs:
           gofmt -w internal/clientconfig/adapter.go internal/clientconfig/opencode.go internal/clientconfig/opencode_document.go internal/clientconfig/opencode_selection_test.go internal/handlers/media/cli_tool_settings.go internal/handlers/media/opencode_selection_test.go
           git diff --binary -- '*.go' > web/vi-report/gofmt.patch
       - name: Check translation invariants and frontend
+        id: frontend
+        continue-on-error: true
         working-directory: web
         run: |
           bun scripts/vi/extract.mjs
           bun test scripts/vi/catalogue.test.ts
           bun test src scripts
-          bun run ratchet:svelte
+          if ! bun run ratchet:svelte; then
+            bunx svelte-check --tsconfig tsconfig.app.json --output human > vi-report/svelte-check.txt 2>&1 || true
+            cat vi-report/svelte-check.txt
+            exit 1
+          fi
       - name: Verify installer rejects invalid artifacts
         run: python3 -m unittest discover -s scripts/vi -p 'test_*.py' -v
       - name: Build English reference
@@ -72,3 +78,6 @@ jobs:
           name: vi-overlay-verification
           path: web/vi-report/
           retention-days: 14
+      - name: Enforce frontend check outcome
+        if: always() && steps.frontend.outcome == 'failure'
+        run: exit 1

@@ -56,8 +56,8 @@ func (a opencodeAdapter) Current(opts Options) (map[string]any, error) {
 	return map[string]any{
 		"model": model, "activeModel": active, "models": doc.modelNames(),
 		"subagentModel": strings.TrimPrefix(doc.text("agent", "explorer", "model"), opencodePrefix),
-		"baseUrl": doc.text("provider", opencodeProviderKey, "options", "baseURL"),
-		"hasApiKey": doc.text("provider", opencodeProviderKey, "options", "apiKey") != "",
+		"baseUrl":       doc.text("provider", opencodeProviderKey, "options", "baseURL"),
+		"hasApiKey":     doc.text("provider", opencodeProviderKey, "options", "apiKey") != "",
 	}, nil
 }
 
