@@ -80,6 +80,16 @@ describe('Vietnamese build overlay', () => {
     compile(output, { filename: 'Plural.svelte' })
   })
 
+  test('preserves utility classes stored under UI-like object keys', () => {
+    const source = `<script>const theme = { title: 'text-red-900 dark:text-red-100', description: 'bg-amber-50 border-amber-200', label: 'Risk Notice' }</script><p>{theme.label}</p>`
+    const targets = collect(source, 'Theme.svelte')
+    expect(targets.map((t: { key: string }) => t.key)).toEqual(['Risk Notice'])
+    const output = localize(source, 'Theme.svelte', { 'Risk Notice': 'Cảnh báo rủi ro' })
+    expect(output).toContain("title: 'text-red-900 dark:text-red-100'")
+    expect(output).toContain("description: 'bg-amber-50 border-amber-200'")
+    compile(output, { filename: 'Theme.svelte' })
+  })
+
   test('rejects altered documented placeholders and shell commands remain verbatim', () => {
     const source = '<p>Use &#123;&#123;prompt&#125;&#125; here</p><button>git diff</button><input placeholder="us-east-1" />'
     expect(() => localize(source, 'Examples.svelte', { 'Use {{prompt}} here': 'Dùng {{lời nhắc}} tại đây' })).toThrow('Technical example changed')

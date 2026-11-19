@@ -24,6 +24,7 @@ async function run(binary, locale, port) {
   const openCodeDir = path.join(homeDir, '.config', 'opencode')
   fs.mkdirSync(openCodeDir, { recursive: true })
   const openCodePath = path.join(openCodeDir, 'opencode.json')
+  const dashboardPassword = 'smoke-dashboard-password-only'
   fs.writeFileSync(openCodePath, JSON.stringify({
     provider: {
       other: { npm: 'test-only', models: { private: { name: 'Keep this' } } },
@@ -37,10 +38,12 @@ async function run(binary, locale, port) {
   }, null, 2))
   const log = fs.openSync(path.join(dataDir, 'server.log'), 'w')
   const server = spawn(path.resolve(binary), ['--auto-update=false'], {
-    env: { ...process.env, HOME: homeDir, USERPROFILE: homeDir, XDG_CONFIG_HOME: path.join(homeDir, '.config'), HOST: '127.0.0.1', PORT: String(port), DATA_DIR: dataDir, AUTO_UPDATE: 'false' },
+    env: { ...process.env, HOME: homeDir, USERPROFILE: homeDir, XDG_CONFIG_HOME: path.join(homeDir, '.config'), HOST: '127.0.0.1', PORT: String(port), DATA_DIR: dataDir, AUTO_UPDATE: 'false', INITIAL_PASSWORD: dashboardPassword },
     stdio: ['ignore', log, log],
   })
   const origin = `http://127.0.0.1:${port}`
+  const errors = []
+  let currentPage
   try {
     for (let i = 0; i < 120; i++) {
       if (server.exitCode !== null) throw new Error(`Gateway exited with ${server.exitCode}`)
@@ -49,16 +52,18 @@ async function run(binary, locale, port) {
       await new Promise((resolve) => setTimeout(resolve, 500))
     }
     const samples = []
-    const errors = []
     const externalAssets = new Set()
     for (let i = 0; i < 3; i++) {
       const context = await browser.newContext({ serviceWorkers: 'block' })
       const page = await context.newPage()
+      currentPage = page
       page.on('pageerror', (error) => errors.push(String(error)))
       page.on('request', (req) => {
         if (['document', 'script', 'stylesheet', 'font', 'image'].includes(req.resourceType()) &&
           /^https?:/.test(req.url()) && new URL(req.url()).origin !== origin) externalAssets.add(req.url())
       })
+      const login = await context.request.post(origin + '/api/auth/login', { data: { password: dashboardPassword } })
+      if (!login.ok()) throw new Error('Smoke dashboard login failed: ' + await login.text())
       await page.goto(origin + routes[0], { waitUntil: 'load' })
       await page.locator('aside').waitFor({ timeout: 30000 })
       const metrics = await page.evaluate(() => {
@@ -137,6 +142,14 @@ async function run(binary, locale, port) {
     results.push(result)
     fs.writeFileSync(path.join(reportDir, 'smoke.json'), JSON.stringify({ results, routes, errors }, null, 2) + '\n')
     console.log(JSON.stringify(result))
+  } catch (error) {
+    fs.copyFileSync(path.join(dataDir, 'server.log'), path.join(reportDir, `${locale}-server.log`))
+    fs.writeFileSync(path.join(reportDir, `${locale}-failure.json`), JSON.stringify({ error: String(error), browserErrors: errors, url: currentPage?.url() }, null, 2))
+    if (currentPage && !currentPage.isClosed()) {
+      await currentPage.screenshot({ path: path.join(reportDir, `${locale}-failure.png`), fullPage: true }).catch(() => {})
+      fs.writeFileSync(path.join(reportDir, `${locale}-failure.html`), await currentPage.content().catch(() => ''))
+    }
+    throw error
   } finally {
     server.kill('SIGTERM')
     await new Promise((resolve) => server.exitCode !== null ? resolve() : server.once('exit', resolve))

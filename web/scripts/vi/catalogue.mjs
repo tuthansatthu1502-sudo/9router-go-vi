@@ -11,11 +11,12 @@ const ATTR = /^(?:title|placeholder|aria-label|alt|label|description|hint|toolti
 const DISPLAY = /(?:label|title|description|message|timeAgo|relativeTime|formatAge|fmtAge|formatDuration|fmtDuration|formatTime|formatDate|displayStatus)$/i
 const CODE_TAGS = new Set(['pre', 'code', 'script', 'style', 'svelte:options'])
 const noText = /^(?:https?:|wss?:|\/|\.\/|\.\.\/|#[\da-f]{3,8}\b|[A-Z][A-Z_\d]*=|[a-z\d_-]+\.[a-z\d_-]+(?:\.[a-z]+)?$)/i
+const utilityClasses = /^(?:(?:[\w-]+:)*(?:text|bg|border|ring|shadow|font|rounded|p[trblxy]?|m[trblxy]?|w|h|min-w|max-w|min-h|max-h|gap|space-[xy]|opacity)-\S+)(?:\s+(?:[\w-]+:)*(?:text|bg|border|ring|shadow|font|rounded|p[trblxy]?|m[trblxy]?|w|h|min-w|max-w|min-h|max-h|gap|space-[xy]|opacity)-\S+)*$/
 export const normalize = (s) => s.replace(/\s+/g, ' ').trim()
 
 export function isHumanText(s) {
   const v = normalize(s)
-  return /[A-Za-z]/.test(v.replace(/__VI_EXPR_\d+__/g, '')) && !noText.test(v) &&
+  return /[A-Za-z]/.test(v.replace(/__VI_EXPR_\d+__/g, '')) && !noText.test(v) && !utilityClasses.test(v) &&
     !/^[\w-]+\/[\w/.:-]+$/.test(v) && !/^[\w-]+:[\w.-]+$/.test(v) &&
     !/^[a-z\d]+(?:[-_][a-z\d]+)+$/.test(v) &&
     !/^(?:git|npm|npx|bun|docker|curl|wget|pip3?|uv|apt|sudo|go|python3?|node|9router-go)\s+/.test(v) &&
