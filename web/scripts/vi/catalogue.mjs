@@ -15,7 +15,7 @@ export const normalize = (s) => s.replace(/\s+/g, ' ').trim()
 
 export function isHumanText(s) {
   const v = normalize(s)
-  return /[A-Za-z]/.test(v) && !noText.test(v) &&
+  return /[A-Za-z]/.test(v.replace(/__VI_EXPR_\d+__/g, '')) && !noText.test(v) &&
     !/^[\w-]+\/[\w/.:-]+$/.test(v) && !/^[\w-]+:[\w.-]+$/.test(v) &&
     !/^(?:px|rem|em|rgb|rgba|hsl)\(/.test(v)
 }
@@ -32,7 +32,11 @@ export function collect(source, filename) {
     const key = normalize(text)
     if (!isHumanText(key)) return
     const id = `${start}:${end}`
-    if (!targets.has(id)) targets.set(id, { start, end, key, kind, expressions })
+    if (!targets.has(id)) targets.set(id, {
+      start, end, key, kind, expressions,
+      leading: kind === 'html' ? '' : (text.match(/^\s+/)?.[0] ?? ''),
+      trailing: kind === 'html' ? '' : (text.match(/\s+$/)?.[0] ?? ''),
+    })
   }
   function tsPart(code, offset) {
     const file = ts.createSourceFile(filename + '.ts', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
@@ -140,12 +144,14 @@ export function collect(source, filename) {
     }
     html(ast.fragment)
   } else tsPart(source, 0)
-  return [...targets.values()].sort((a, b) => a.start - b.start)
+  const ordered = [...targets.values()].sort((a, b) => a.start - b.start || b.end - a.end)
+  return ordered.filter((t, i) => !ordered.slice(0, i).some((p) => p.start <= t.start && p.end >= t.end))
 }
 
 export function renderTarget(target, translated) {
   if (target.kind === 'locale') return JSON.stringify('vi-VN')
   if (target.kind === 'html') return escapeHTML(translated)
+  translated = (target.leading ?? '') + translated + (target.trailing ?? '')
   if (target.kind === 'template') {
     let value = translated.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${')
     value = value.replace(/__VI_EXPR_(\d+)__/g, (_, i) => '${' + target.expressions[Number(i)] + '}')

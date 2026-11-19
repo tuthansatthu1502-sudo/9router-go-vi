@@ -1,0 +1,74 @@
+import { describe, expect, test } from 'bun:test'
+import { compile } from 'svelte/compiler'
+import { collect, localize } from './catalogue.mjs'
+
+describe('Vietnamese build overlay', () => {
+  test('changes UI labels without changing routes, wire values, examples or icon names', () => {
+    const source = `<script lang="ts">
+      const modes = [{ value: 'active', label: 'Active' }]
+      const payload = { model: 'openai/gpt-4o', role: 'user', content: 'Hello world', name: 'Provider' }
+      const settingsKey = 'Settings'
+      let error = ''
+      function fail() { error = 'Name is required'; alert('Delete this connection?') }
+    </script>
+    <a href="/settings" title="Settings">Settings</a>
+    <input name="apiKey" placeholder="Search models" value="Active" />
+    <select><option value="active">Active</option></select>
+    <span class="material-symbols-outlined">settings</span>
+    <code>curl --header 'Active'</code><pre>Settings</pre>
+    <p>{modes.length > 0 ? 'Active' : 'Settings'}</p>`
+    const vi = {
+      Active: 'Đang hoạt động', Settings: 'Cài đặt',
+      'Name is required': 'Vui lòng nhập tên',
+      'Delete this connection?': 'Xóa kết nối này?',
+      'Search models': 'Tìm mô hình',
+    }
+    const output = localize(source, 'Contract.svelte', vi)
+    expect(output).toContain('label: "Đang hoạt động"')
+    expect(output).toContain('>Cài đặt</a>')
+    expect(output).toContain('value="active"')
+    expect(output).toContain('value="Active"')
+    expect(output).toContain("value: 'active'")
+    expect(output).toContain("model: 'openai/gpt-4o', role: 'user', content: 'Hello world', name: 'Provider'")
+    expect(output).toContain("const settingsKey = 'Settings'")
+    expect(output).toContain('href="/settings"')
+    expect(output).toContain('>settings</span>')
+    expect(output).toContain("<code>curl --header 'Active'</code><pre>Settings</pre>")
+    compile(output, { filename: 'Contract.svelte' })
+  })
+
+  test('preserves all interpolations and permits Vietnamese word order', () => {
+    const source = '<script>function remove(name, count) { alert(`Delete ${count} keys from ${name}?`) }</script>'
+    const key = 'Delete __VI_EXPR_0__ keys from __VI_EXPR_1__?'
+    const output = localize(source, 'Delete.svelte', { [key]: 'Xóa __VI_EXPR_0__ khóa của __VI_EXPR_1__?' })
+    expect(output).toContain('`Xóa ${count} khóa của ${name}?`')
+    expect(() => localize(source, 'Delete.svelte', { [key]: 'Xóa tất cả?' })).toThrow('Interpolation mismatch')
+    compile(output, { filename: 'Delete.svelte' })
+  })
+
+  test('quotes, braces and markup in translations cannot create executable markup', () => {
+    const source = '<button title="Delete">Delete</button>'
+    const output = localize(source, 'Escaping.svelte', { Delete: 'Xóa "{test}" <script>' })
+    expect(output).toContain('&quot;&#123;test&#125;&quot; &lt;script&gt;')
+    compile(output, { filename: 'Escaping.svelte' })
+  })
+
+  test('blocks missing translations and keeps operator-controlled content intact', () => {
+    const source = '<h1>Settings</h1><p>{provider.name}</p><input bind:value={name} />'
+    expect(() => localize(source, 'Missing.svelte', {})).toThrow('Missing Vietnamese translation')
+    expect(localize(source, 'Missing.svelte', { Settings: 'Cài đặt' })).toContain('{provider.name}')
+  })
+
+  test('localizes explicit display locales and retains concatenation whitespace', () => {
+    const source = `<script>const options = { label: 'Delete ' }; const date = new Intl.DateTimeFormat('en-US')</script><p>Delete</p>`
+    const output = localize(source, 'Spacing.svelte', { Delete: 'Xóa' })
+    expect(output).toContain('label: "Xóa "')
+    expect(output).toContain('Intl.DateTimeFormat("vi-VN")')
+  })
+
+  test('never translates comparisons, event handlers or CSS branches', () => {
+    const source = `<script>let status = 'Active'</script><button class={status === 'Active' ? 'bg-red-500' : 'bg-blue-500'} onclick={() => status = 'Active'}>{status === 'Active' ? 'Enabled' : 'Disabled'}</button>`
+    const targets = collect(source, 'Branches.svelte')
+    expect(targets.map((t: { key: string }) => t.key).sort()).toEqual(['Disabled', 'Enabled'])
+  })
+})
