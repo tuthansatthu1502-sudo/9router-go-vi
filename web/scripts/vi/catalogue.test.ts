@@ -125,6 +125,17 @@ describe('Vietnamese build overlay', () => {
     compile(output, { filename: 'Tool.svelte' })
   })
 
+  test('translates KPI supporting text without changing numeric formatting', () => {
+    const source = '<script>function fmtSuccessSubtext(total) { if (!total) return "No requests recorded"; return `${total.toLocaleString()} success` }</script><p>{fmtSuccessSubtext(0)}</p>'
+    const output = localize(source, 'Summary.svelte', {
+      'No requests recorded': 'Chưa ghi nhận yêu cầu nào',
+      '__VI_EXPR_0__ success': '__VI_EXPR_0__ thành công',
+    })
+    expect(output).toContain('return "Chưa ghi nhận yêu cầu nào"')
+    expect(output).toContain('`${total.toLocaleString()} thành công`')
+    compile(output, { filename: 'Summary.svelte' })
+  })
+
   test('rejects altered documented placeholders and shell commands remain verbatim', () => {
     const source = '<p>Use &#123;&#123;prompt&#125;&#125; here</p><button>git diff</button><input placeholder="us-east-1" />'
     expect(() => localize(source, 'Examples.svelte', { 'Use {{prompt}} here': 'Dùng {{lời nhắc}} tại đây' })).toThrow('Technical example changed')

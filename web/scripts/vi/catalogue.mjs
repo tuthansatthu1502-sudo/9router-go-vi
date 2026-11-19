@@ -8,7 +8,7 @@ import { parse } from 'svelte/compiler'
 const UI = /^(?:label|title|description|hint|tooltip|placeholder|message|heading|caption|subtitle|emptyText|emptyTitle|emptyDescription|helpText|confirmText|cancelText|submitLabel|errorMessage|successMessage|statusText|detail)$/i
 const MESSAGE = /(?:^error$|errorMessage|successMessage|statusMessage|loadingText|emptyMessage|notificationMessage|confirmMessage|displayText|Label|Title|Caption|Subtitle|Hint|Tooltip|Reason|Note)$/i
 const ATTR = /^(?:title|placeholder|aria-label|alt|label|description|hint|tooltip|emptyText|emptyTitle|emptyDescription|confirmText|cancelText|submitLabel|heading|subtitle)$/i
-const DISPLAY = /(?:label|title|description|message|timeAgo|relativeTime|formatAge|fmtAge|formatDuration|fmtDuration|formatTime|formatDate|displayStatus)$/i
+const DISPLAY = /(?:label|title|description|message|subtext|timeAgo|relativeTime|formatAge|fmtAge|formatDuration|fmtDuration|formatTime|formatDate|displayStatus)$/i
 const CODE_TAGS = new Set(['pre', 'code', 'script', 'style', 'svelte:options'])
 const NOTICE_TYPES = new Set(['success', 'error', 'warning', 'info'])
 const noText = /^(?:https?:|wss?:|\/|\.\/|\.\.\/|#[\da-f]{3,8}\b|[A-Z][A-Z_\d]*=|[a-z\d_-]+\.[a-z\d_-]+(?:\.[a-z]+)?$)/i

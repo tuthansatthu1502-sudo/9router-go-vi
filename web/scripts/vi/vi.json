@@ -2314,7 +2314,7 @@
   "No combos yet.": "Chưa có tổ hợp.",
   "Added": "Đã thêm",
   "Web Search": "Tìm kiếm trên web",
-  "Web Fetch": "Tìm nạp web",
+  "Web Fetch": "Đọc nội dung web",
   "Combo Name": "Tên tổ hợp",
   "e.g. search-combo-1": "Ví dụ: search-combo-1",
   "Manage Combo": "Quản lý tổ hợp",
@@ -3225,5 +3225,14 @@
   "Cookie Value": "Giá trị cookie",
   "Personal Access Token (PAT)": "Token truy cập cá nhân (PAT)",
   "Add __VI_EXPR_0__ __VI_EXPR_1__": "Thêm __VI_EXPR_0__ __VI_EXPR_1__",
-  "__VI_EXPR_0__ tool": "Công cụ __VI_EXPR_0__"
+  "__VI_EXPR_0__ tool": "Công cụ __VI_EXPR_0__",
+  "9router-go (Entry)": "9router-go (Bắt đầu)",
+  "Image Generation": "Tạo hình ảnh",
+  "Text-to-Speech": "Chuyển văn bản thành giọng nói",
+  "Speech-to-Text": "Chuyển giọng nói thành văn bản",
+  "Video Generation": "Tạo video",
+  "Embeddings": "Biểu diễn vector (embedding)",
+  "Read this skill and use it: __VI_EXPR_0__": "Hãy đọc và sử dụng kỹ năng này: __VI_EXPR_0__",
+  "No requests recorded": "Chưa ghi nhận yêu cầu nào",
+  "__VI_EXPR_0__/__VI_EXPR_1__ success": "__VI_EXPR_0__/__VI_EXPR_1__ thành công"
 }

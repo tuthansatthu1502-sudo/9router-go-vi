@@ -5,3 +5,4 @@
 - Regression coverage checks multi-model read/write, independent defaults, an explicit cleared default, legacy requests, idempotence, backups, malformed config refusal, credential redaction and foreign explorer preservation. Build and verification run on GitHub Actions.
 - Deliberate preservation improvement over the upstream writer: use the native JSONC splicer rather than reserializing the whole file or replacing custom model attributes. Omitting a model does not delete it; the editor states that Apply adds/updates selected entries.
 - Keep the CLI/IDE category and its label in one display template so the Vietnamese build can use natural word order while preserving the acronym. Browser checks verify the translated save confirmation and saved-token hint as well as the actual configuration write.
+- Mark the built-in skill names as display labels so localization can translate them while leaving skill IDs, links and API endpoints intact.

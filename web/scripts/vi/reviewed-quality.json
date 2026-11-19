@@ -1241,5 +1241,17 @@
   "Add __VI_EXPR_0__ __VI_EXPR_1__": "Thêm __VI_EXPR_0__ __VI_EXPR_1__",
   "Lazy senior dev": "Lập trình viên kỳ cựu theo hướng tối giản",
   "I have ADHD": "Tôi có ADHD",
-  "__VI_EXPR_0__ tool": "Công cụ __VI_EXPR_0__"
+  "__VI_EXPR_0__ tool": "Công cụ __VI_EXPR_0__",
+  "9router-go (Entry)": "9router-go (Bắt đầu)",
+  "Chat": "Trò chuyện",
+  "Image Generation": "Tạo hình ảnh",
+  "Text-to-Speech": "Chuyển văn bản thành giọng nói",
+  "Speech-to-Text": "Chuyển giọng nói thành văn bản",
+  "Video Generation": "Tạo video",
+  "Embeddings": "Biểu diễn vector (embedding)",
+  "Web Search": "Tìm kiếm trên web",
+  "Web Fetch": "Đọc nội dung web",
+  "Read this skill and use it: __VI_EXPR_0__": "Hãy đọc và sử dụng kỹ năng này: __VI_EXPR_0__",
+  "No requests recorded": "Chưa ghi nhận yêu cầu nào",
+  "__VI_EXPR_0__/__VI_EXPR_1__ success": "__VI_EXPR_0__/__VI_EXPR_1__ thành công"
 }

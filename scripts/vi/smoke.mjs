@@ -93,6 +93,13 @@ async function run(binary, locale, port) {
         for (const route of routes) {
           await page.goto(origin + route, { waitUntil: 'load' })
           await page.locator('aside').waitFor()
+          if (locale === 'vi' && route === '/dashboard/usage') {
+            await page.getByText('Chưa ghi nhận yêu cầu nào', { exact: true }).waitFor()
+          }
+          if (locale === 'vi' && route === '/dashboard/skills') {
+            await page.getByRole('heading', { name: 'Tạo hình ảnh', exact: true }).waitFor()
+            await page.getByText(/^Hãy đọc và sử dụng kỹ năng này:/).first().waitFor()
+          }
           if (locale === 'vi') await page.screenshot({ path: path.join(reportDir, route.split('/').pop() + '.png'), fullPage: true })
         }
         // Seed three gateway combos, select only two, and exercise the real

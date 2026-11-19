@@ -9,6 +9,7 @@
     "internal/handlers/media/opencode_selection_test.go",
     "web/src/api/client.ts",
     "web/src/components/CliToolsView.svelte",
+    "web/src/components/SkillsView.svelte",
     "web/src/components/cli-tools/CliToolConfigForm.svelte",
     "web/src/components/cli-tools/OpenCodeModelSelection.svelte",
     "web/src/components/combos/ModelPickerModal.svelte",

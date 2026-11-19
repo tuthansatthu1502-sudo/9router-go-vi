@@ -3,7 +3,7 @@
 
   interface Skill {
     id: string
-    name: string
+    label: string
     description: string
     endpoint: string | null
     icon: string
@@ -20,7 +20,7 @@
   const skills: Skill[] = [
     {
       id: '9router',
-      name: '9router-go (Entry)',
+      label: '9router-go (Entry)',
       description:
         'Setup + index of all capabilities. Start here — covers base URL, auth, model discovery, and links to every capability skill.',
       endpoint: null,
@@ -29,49 +29,49 @@
     },
     {
       id: '9router-chat',
-      name: 'Chat',
+      label: 'Chat',
       description: 'Chat / code-gen via OpenAI or Anthropic format with streaming.',
       endpoint: '/v1/chat/completions',
       icon: 'chat',
     },
     {
       id: '9router-image',
-      name: 'Image Generation',
+      label: 'Image Generation',
       description: 'Text-to-image via DALL-E, Imagen, FLUX, MiniMax, SDWebUI…',
       endpoint: '/v1/images/generations',
       icon: 'image',
     },
     {
       id: '9router-tts',
-      name: 'Text-to-Speech',
+      label: 'Text-to-Speech',
       description: 'OpenAI / ElevenLabs / Edge / Google / Deepgram voices.',
       endpoint: '/v1/audio/speech',
       icon: 'record_voice_over',
     },
     {
       id: '9router-stt',
-      name: 'Speech-to-Text',
+      label: 'Speech-to-Text',
       description: 'Transcribe audio via OpenAI Whisper, Groq, Gemini, Deepgram, AssemblyAI…',
       endpoint: '/v1/audio/transcriptions',
       icon: 'mic',
     },
     {
       id: '9router-video',
-      name: 'Video Generation',
+      label: 'Video Generation',
       description: 'Text-to-video via Kling, Hailuo, Runway, Luma, Pika…',
       endpoint: '/v1/video/generations',
       icon: 'movie',
     },
     {
       id: '9router-embeddings',
-      name: 'Embeddings',
+      label: 'Embeddings',
       description: 'Vectors for RAG / semantic search via OpenAI, Gemini, Mistral…',
       endpoint: '/v1/embeddings',
       icon: 'scatter_plot',
     },
     {
       id: '9router-web-search',
-      name: 'Web Search',
+      label: 'Web Search',
       description:
         'Web and X search via Tavily / Exa / Brave / Serper / SearXNG / Google PSE / You.com / Xquik.',
       endpoint: '/v1/search',
@@ -79,7 +79,7 @@
     },
     {
       id: '9router-web-fetch',
-      name: 'Web Fetch',
+      label: 'Web Fetch',
       description: 'URL → markdown / text / HTML via Firecrawl, Jina, Tavily, Exa.',
       endpoint: '/v1/web/fetch',
       icon: 'language',
@@ -107,7 +107,7 @@
   }
 
   const mainSkillUrl = getSkillRawUrl('9router')
-  const promptInstruction = `Read this skill and use it: ${mainSkillUrl}`
+  const promptLabel = `Read this skill and use it: ${mainSkillUrl}`
 </script>
 
 <div class="max-w-4xl mx-auto space-y-6">
@@ -117,12 +117,12 @@
     <div
       class="px-3.5 py-2.5 rounded-lg bg-surface-2 border border-border-subtle font-mono text-[12px] text-text-main flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap"
     >
-      <span class="min-w-0 sm:truncate break-all">{promptInstruction}</span>
+      <span class="min-w-0 sm:truncate break-all">{promptLabel}</span>
       <button
         type="button"
-        onclick={() => handleCopy('main', promptInstruction)}
+        onclick={() => handleCopy('main', promptLabel)}
         class="px-2.5 py-1.5 rounded-md bg-brand-500 hover:bg-brand-600 text-white text-[11px] font-medium transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1.5"
-        title={promptInstruction}
+        title={promptLabel}
       >
         <span class="material-symbols-outlined text-[14px]">
           {copiedMap['main'] ? 'check' : 'content_copy'}
@@ -155,7 +155,7 @@
           <!-- Details -->
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2 flex-wrap">
-              <h3 class="font-semibold text-sm text-text-main">{skill.name}</h3>
+              <h3 class="font-semibold text-sm text-text-main">{skill.label}</h3>
 
               {#if skill.isEntry}
                 <span
