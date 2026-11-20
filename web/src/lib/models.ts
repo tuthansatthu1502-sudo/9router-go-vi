@@ -1279,11 +1279,17 @@ export const BUILTIN_MODELS_BY_PROVIDER: Record<string, ProviderModel[]> = {
     },
     {
       "id": "gpt-image-2.6-flare",
-      "name": "GPT Image 2.6 Flare"
+      "name": "GPT Image 2.6 Flare",
+      "capabilities": ["text2img", "edit", "multiImage"],
+      "params": ["size", "quality", "background", "image_detail", "output_format"],
+      "kind": "image"
     },
     {
       "id": "gpt-image-2.6-sunburst",
-      "name": "GPT Image 2.6 Sunburst"
+      "name": "GPT Image 2.6 Sunburst",
+      "capabilities": ["text2img", "edit", "multiImage"],
+      "params": ["size", "quality", "background", "image_detail", "output_format"],
+      "kind": "image"
     },
     {
       "id": "gpt-image-2.5",
