@@ -140,10 +140,10 @@ func (h *MediaHandler) dispatchProbe(rec *httptest.ResponseRecorder, probe *http
 }
 
 // isProbeKind reports whether the dashboard asked for something this handler
-// knows how to probe. "" is the LLM default and is always probeable.
+// knows how to probe. Empty and explicit "llm" kinds both use the chat lane.
 func isProbeKind(kind string) bool {
 	switch kind {
-	case "", "embedding", "image", "tts", "stt", "video", "systemone":
+	case "", "llm", "embedding", "image", "tts", "stt", "video", "systemone":
 		return true
 	}
 	return false
