@@ -18,6 +18,6 @@
     "web/src/components/cli-tools/OpenCodeModelSelection.svelte",
     "web/src/components/combos/ModelPickerModal.svelte",
     ".changes/vi-opencode-model-selection.md",
-    ".changes/vi-codex-image-models.md"
+    ".changes/1-codex-image-models.md"
   ]
 }
