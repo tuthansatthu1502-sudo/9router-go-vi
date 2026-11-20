@@ -46,6 +46,12 @@ async function verifyReleaseUi(page, origin) {
     if (await types.inputValue() !== value) throw new Error('Custom model wire value changed: ' + value)
   }
   await page.getByText('Giới hạn token (không bắt buộc)', { exact: true }).waitFor()
+  for (const description of [
+    'Hỗ trợ ảnh đầu vào', 'Hỗ trợ suy luận / tư duy',
+    'Không kiểm duyệt / không hạn chế — chấp nhận lời nhắc mà mô hình có bộ lọc từ chối',
+  ]) {
+    await page.getByText(description, { exact: true }).waitFor()
+  }
   await page.screenshot({ path: path.join(reportDir, 'vi-custom-model-types.png'), fullPage: true })
   await page.goto(origin + '/dashboard/profile', { waitUntil: 'load' })
   await page.getByRole('switch', { name: 'Điểm danh MiniMax Code hằng ngày', exact: true }).waitFor()

@@ -19,6 +19,7 @@
     "web/src/components/combos/ModelPickerModal.svelte",
     ".changes/vi-opencode-model-selection.md",
     ".changes/1-codex-image-models.md",
-    ".changes/2-vi-exp10.md"
+    ".changes/2-vi-exp10.md",
+    ".changes/3-vi-description-coverage.md"
   ]
 }
