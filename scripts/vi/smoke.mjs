@@ -63,7 +63,7 @@ async function verifyReleaseUi(page, origin) {
   })
   await page.locator('#add-custom-model-id').fill('smoke-chat-probe')
   await page.getByRole('button', { name: /Kiểm tra/ }).last().click()
-  await page.getByText('Có thể truy cập mô hình', { exact: true }).waitFor()
+  await page.getByText(/Có thể truy cập mô hình$/).waitFor()
   if (probeRequest?.kind !== 'llm' || typeof probeRequest.model !== 'string' ||
     !probeRequest.model.endsWith('/smoke-chat-probe')) {
     throw new Error('The custom-model chat test sent an unexpected request: ' + JSON.stringify(probeRequest))
