@@ -48,7 +48,7 @@ async function verifyReleaseUi(page, origin) {
   await page.getByText('Giới hạn token (không bắt buộc)', { exact: true }).waitFor()
   await page.screenshot({ path: path.join(reportDir, 'vi-custom-model-types.png'), fullPage: true })
   await page.goto(origin + '/dashboard/profile', { waitUntil: 'load' })
-  await page.getByText('Điểm danh MiniMax Code hằng ngày', { exact: true }).waitFor()
+  await page.getByRole('switch', { name: 'Điểm danh MiniMax Code hằng ngày', exact: true }).waitFor()
 }
 
 async function run(binary, locale, port) {
