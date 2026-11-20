@@ -175,4 +175,25 @@ describe('Vietnamese build overlay', () => {
     expect(output).toContain("<code>{#if ci}{@const exampleLabel = 'Check in'}{exampleLabel}{/if}</code>")
     compile(output, { filename: 'Checkin.svelte' })
   })
+
+  test('translates capability descriptions and inline each metadata while preserving ids and commands', () => {
+    const source = `<script>
+      const capabilities = { vision: { label: 'Vision', desc: 'Supports image input' } }
+      const commands = { desc: 'git diff, status, log, branch' }
+    </script>
+    <p>{capabilities.vision.desc}</p>
+    {#each [{ id: 'standard', label: 'Standard', desc: 'Balanced savings', value: 'Balanced savings' }] as mode (mode.id)}
+      <button value={mode.id} title={mode.desc}>{mode.label}</button>
+    {/each}
+    <code>{#each [{ id: 'example', desc: 'Supports image input' }] as sample (sample.id)}{sample.desc}{/each}</code>`
+    const output = localize(source, 'Capabilities.svelte', {
+      Vision: 'Thị giác', 'Supports image input': 'Hỗ trợ ảnh đầu vào',
+      Standard: 'Tiêu chuẩn', 'Balanced savings': 'Cân bằng mức tiết kiệm',
+    })
+    expect(output).toContain('desc: "Hỗ trợ ảnh đầu vào"')
+    expect(output).toContain("id: 'standard', label: \"Tiêu chuẩn\", desc: \"Cân bằng mức tiết kiệm\", value: 'Balanced savings'")
+    expect(output).toContain("desc: 'git diff, status, log, branch'")
+    expect(output).toContain("<code>{#each [{ id: 'example', desc: 'Supports image input' }]")
+    compile(output, { filename: 'Capabilities.svelte' })
+  })
 })

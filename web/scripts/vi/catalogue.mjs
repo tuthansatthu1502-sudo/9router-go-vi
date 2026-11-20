@@ -5,7 +5,7 @@ import path from 'node:path'
 import ts from 'typescript'
 import { parse } from 'svelte/compiler'
 
-const UI = /^(?:label|title|description|hint|tooltip|placeholder|message|heading|caption|subtitle|emptyText|emptyTitle|emptyDescription|helpText|confirmText|cancelText|submitLabel|errorMessage|successMessage|statusText|detail)$/i
+const UI = /^(?:label|title|description|desc|hint|tooltip|placeholder|message|heading|caption|subtitle|emptyText|emptyTitle|emptyDescription|helpText|confirmText|cancelText|submitLabel|errorMessage|successMessage|statusText|detail)$/i
 const MESSAGE = /(?:^error$|errorMessage|successMessage|statusMessage|loadingText|emptyMessage|notificationMessage|confirmMessage|displayText|Label|Title|Caption|Subtitle|Hint|Tooltip|Reason|Note)$/i
 const ATTR = /^(?:title|placeholder|aria-label|alt|label|description|hint|tooltip|emptyText|emptyTitle|emptyDescription|confirmText|cancelText|submitLabel|heading|subtitle)$/i
 const DISPLAY = /(?:label|title|description|message|subtext|timeAgo|relativeTime|formatAge|fmtAge|formatDuration|fmtDuration|formatTime|formatDate|displayStatus)$/i
@@ -130,6 +130,9 @@ export function collect(source, filename) {
       if (['Script', 'StyleSheet', 'Comment'].includes(node.type)) return
       const skip = excluded || CODE_TAGS.has(node.name) || node.attributes?.some((a) =>
         a.name === 'class' && a.value?.some?.((v) => v.type === 'Text' && /material-symbols/.test(v.data)))
+      if (node.type === 'EachBlock' && !skip && node.expression.type === 'ArrayExpression') {
+        tsPart(source.slice(node.expression.start, node.expression.end), node.expression.start)
+      }
       if (node.type === 'ConstTag') {
         if (!skip) {
           for (const declaration of node.declaration.declarations) {
