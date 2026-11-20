@@ -101,6 +101,17 @@ async function run(binary, locale, port) {
             await page.getByRole('heading', { name: 'Tạo hình ảnh', exact: true }).waitFor()
             await page.getByText(/^Hãy đọc và sử dụng kỹ năng này:/).first().waitFor()
           }
+          if (route === '/dashboard/media-providers/image') {
+            await page.locator('a[href="/dashboard/media-providers/image/codex"]').click()
+            await page.getByRole('heading', { name: 'OpenAI Codex', exact: true }).waitFor()
+            for (const model of ['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst']) {
+              await page.getByText(model, { exact: true }).first().waitFor()
+              const picker = page.locator('select').filter({ has: page.locator(`option[value="${model}"]`) })
+              await picker.selectOption(model)
+              if (await picker.inputValue() !== model) throw new Error('Codex image model could not be selected: ' + model)
+            }
+            await page.screenshot({ path: path.join(reportDir, `${locale}-codex-image-models.png`), fullPage: true })
+          }
           if (locale === 'vi') await page.screenshot({ path: path.join(reportDir, route.split('/').pop() + '.png'), fullPage: true })
         }
         // Seed three gateway combos, select only two, and exercise the real

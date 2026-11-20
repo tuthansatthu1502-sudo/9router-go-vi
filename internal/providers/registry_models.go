@@ -357,6 +357,8 @@ var ProviderModelKinds = map[string]map[string]string{
 	},
 	"codex": {
 		"transcribe":             "stt",
+		"gpt-image-2.6-flare":    "image",
+		"gpt-image-2.6-sunburst": "image",
 		"gpt-5.6-luna-image":     "image",
 		"gpt-5.6-sol-image":      "image",
 		"gpt-5.6-terra-image":    "image",
@@ -434,6 +436,8 @@ var ProviderModelKinds = map[string]map[string]string{
 	},
 	"cx": {
 		"transcribe":             "stt",
+		"gpt-image-2.6-flare":    "image",
+		"gpt-image-2.6-sunburst": "image",
 		"gpt-5.6-luna-image":     "image",
 		"gpt-5.6-sol-image":      "image",
 		"gpt-5.6-terra-image":    "image",

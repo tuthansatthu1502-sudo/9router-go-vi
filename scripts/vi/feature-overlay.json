@@ -7,12 +7,17 @@
     "internal/clientconfig/opencode_selection_test.go",
     "internal/handlers/media/cli_tool_settings.go",
     "internal/handlers/media/opencode_selection_test.go",
+    "internal/providers/registry_models.go",
+    "internal/providers/codex_image_catalog_test.go",
     "web/src/api/client.ts",
+    "web/src/lib/models.ts",
+    "web/src/lib/codex-image-models.test.ts",
     "web/src/components/CliToolsView.svelte",
     "web/src/components/SkillsView.svelte",
     "web/src/components/cli-tools/CliToolConfigForm.svelte",
     "web/src/components/cli-tools/OpenCodeModelSelection.svelte",
     "web/src/components/combos/ModelPickerModal.svelte",
-    ".changes/vi-opencode-model-selection.md"
+    ".changes/vi-opencode-model-selection.md",
+    ".changes/1-codex-image-models.md"
   ]
 }
