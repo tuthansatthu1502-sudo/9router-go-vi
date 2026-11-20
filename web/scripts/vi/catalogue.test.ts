@@ -152,4 +152,27 @@ describe('Vietnamese build overlay', () => {
     expect(output).toContain('>9router-go --port 20130</button>')
     compile(output, { filename: 'Skill.svelte' })
   })
+
+  test('translates scoped Svelte display constants while preserving status values and comparisons', () => {
+    const source = `<script>let ci = { outcome: 'failed', credit: 0 }</script>
+      {#if ci}
+        {@const outcome = ci.outcome === 'failed' ? 'failed' : 'done'}
+        {@const ciLabel = ci.outcome === 'done' ? \`+\${ci.credit}\` : 'Check in'}
+        {@const countdownLabel = ci.credit ? \`in \${ci.credit}\` : \`expires in \${ci.credit}\`}
+        <button title={countdownLabel}>{ciLabel}</button>
+        <code>{#if ci}{@const exampleLabel = 'Check in'}{exampleLabel}{/if}</code>
+      {/if}`
+    const output = localize(source, 'Checkin.svelte', {
+      'Check in': 'Điểm danh',
+      'in __VI_EXPR_0__': 'sau __VI_EXPR_0__',
+      'expires in __VI_EXPR_0__': 'hết hạn sau __VI_EXPR_0__',
+    })
+    expect(output).toContain(': "Điểm danh"}')
+    expect(output).toContain('`hết hạn sau ${ci.credit}`')
+    expect(output).toContain("outcome: 'failed'")
+    expect(output).toContain("ci.outcome === 'failed' ? 'failed' : 'done'")
+    expect(output).toContain("ci.outcome === 'done'")
+    expect(output).toContain("<code>{#if ci}{@const exampleLabel = 'Check in'}{exampleLabel}{/if}</code>")
+    compile(output, { filename: 'Checkin.svelte' })
+  })
 })

@@ -18,6 +18,39 @@ function rss(pid) {
   return value ? Number(value[1]) * 1024 : null
 }
 
+async function verifyReleaseUi(page, origin) {
+  // Older published sources do not have the exp.10 model type/preset controls.
+  if (!fs.existsSync('src/components/connections/modelTypeOptions.ts')) return
+  await page.goto(origin + '/dashboard/endpoint', { waitUntil: 'load' })
+  await page.getByRole('button', { name: 'Tạo khóa', exact: true }).click()
+  const presets = page.getByLabel('Áp dụng chính sách', { exact: true })
+  for (const [value, label] of [
+    ['buyer-chat-monthly', 'Khách hàng — trò chuyện, 10 USD/tháng'],
+    ['buyer-chat-unlimited', 'Khách hàng — trò chuyện, không giới hạn'],
+    ['buyer-full-30d', 'Khách hàng — mọi mô hình, 30 ngày'],
+  ]) {
+    await presets.selectOption({ label })
+    if (await presets.inputValue() !== value) throw new Error('Buyer preset wire value changed: ' + value)
+  }
+  await page.getByText('Dùng mọi mô hình mà cổng hỗ trợ, không giới hạn chi phí. Khóa hết hạn sau 30 ngày.', { exact: true }).waitFor()
+  await page.screenshot({ path: path.join(reportDir, 'vi-buyer-presets.png'), fullPage: true })
+  await page.goto(origin + '/dashboard/providers/opencode', { waitUntil: 'load' })
+  await page.getByRole('button', { name: /Thêm mô hình$/ }).click()
+  const types = page.getByLabel('Loại mô hình', { exact: true })
+  for (const [value, label] of [
+    ['embedding', 'Nhúng vectơ'], ['image', 'Hình ảnh'],
+    ['stt', 'Chuyển giọng nói thành văn bản (STT)'],
+    ['tts', 'Chuyển văn bản thành giọng nói (TTS)'], ['llm', 'Trò chuyện / LLM'],
+  ]) {
+    await types.selectOption({ label })
+    if (await types.inputValue() !== value) throw new Error('Custom model wire value changed: ' + value)
+  }
+  await page.getByText('Giới hạn token (không bắt buộc)', { exact: true }).waitFor()
+  await page.screenshot({ path: path.join(reportDir, 'vi-custom-model-types.png'), fullPage: true })
+  await page.goto(origin + '/dashboard/profile', { waitUntil: 'load' })
+  await page.getByText('Điểm danh MiniMax Code hằng ngày', { exact: true }).waitFor()
+}
+
 async function run(binary, locale, port) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), '9router-vi-smoke-'))
   const homeDir = path.join(dataDir, 'home')
@@ -114,6 +147,7 @@ async function run(binary, locale, port) {
           }
           if (locale === 'vi') await page.screenshot({ path: path.join(reportDir, route.split('/').pop() + '.png'), fullPage: true })
         }
+        if (locale === 'vi') await verifyReleaseUi(page, origin)
         // Seed three gateway combos, select only two, and exercise the real
         // dashboard -> HTTP handler -> JSONC writer path without any LLM call.
         for (const name of ['vi-sync-one', 'vi-sync-two', 'vi-sync-unselected']) {

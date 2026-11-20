@@ -130,6 +130,14 @@ export function collect(source, filename) {
       if (['Script', 'StyleSheet', 'Comment'].includes(node.type)) return
       const skip = excluded || CODE_TAGS.has(node.name) || node.attributes?.some((a) =>
         a.name === 'class' && a.value?.some?.((v) => v.type === 'Text' && /material-symbols/.test(v.data)))
+      if (node.type === 'ConstTag') {
+        if (!skip) {
+          for (const declaration of node.declaration.declarations) {
+            if (declaration.id.type === 'Identifier' && MESSAGE.test(declaration.id.name)) expression(declaration.init)
+          }
+        }
+        return
+      }
       if (node.type === 'Text' && !skip) {
         const raw = source.slice(node.start, node.end)
         const lead = raw.match(/^\s*/)[0].length
