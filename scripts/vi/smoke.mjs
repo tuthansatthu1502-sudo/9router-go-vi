@@ -52,6 +52,23 @@ async function verifyReleaseUi(page, origin) {
   ]) {
     await page.getByText(description, { exact: true }).waitFor()
   }
+  let probeRequest
+  await page.route('**/api/models/test', async (route) => {
+    probeRequest = route.request().postDataJSON()
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, latencyMs: 7 }),
+    })
+  })
+  await page.locator('#add-custom-model-id').fill('smoke-chat-probe')
+  await page.getByRole('button', { name: /Kiểm tra/ }).last().click()
+  await page.getByText(/Có thể truy cập mô hình$/).waitFor()
+  if (probeRequest?.kind !== 'llm' || typeof probeRequest.model !== 'string' ||
+    !probeRequest.model.endsWith('/smoke-chat-probe')) {
+    throw new Error('The custom-model chat test sent an unexpected request: ' + JSON.stringify(probeRequest))
+  }
+  await page.unroute('**/api/models/test')
   await page.screenshot({ path: path.join(reportDir, 'vi-custom-model-types.png'), fullPage: true })
   await page.goto(origin + '/dashboard/profile', { waitUntil: 'load' })
   await page.getByRole('switch', { name: 'Điểm danh MiniMax Code hằng ngày', exact: true }).waitFor()

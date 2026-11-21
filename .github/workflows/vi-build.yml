@@ -10,8 +10,6 @@ on:
         description: Publish a private release after all checks pass
         type: boolean
         default: true
-  schedule:
-    - cron: '23 * * * *'
 permissions:
   contents: write
 concurrency:

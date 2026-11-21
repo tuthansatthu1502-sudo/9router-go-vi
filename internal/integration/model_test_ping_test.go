@@ -116,6 +116,33 @@ func TestModelTestDefaultsToTheChatLane(t *testing.T) {
 	}
 }
 
+// The custom-model form sends its explicit chat kind as "llm". It must probe
+// the same chat endpoint as the older provider-page button, which omitted kind.
+func TestModelTestAcceptsExplicitLLMKind(t *testing.T) {
+	env, up := newProviderEnv(t)
+
+	res := env.Post(t, "/api/models/test", map[string]string{
+		"model": "ds/deepseek-chat",
+		"kind":  "llm",
+	})
+	if res.Status != http.StatusOK {
+		t.Fatalf("status = %d, body %s", res.Status, truncate(res.Body))
+	}
+
+	var verdict struct {
+		OK    bool   `json:"ok"`
+		Error string `json:"error"`
+	}
+	res.Decode(t, &verdict)
+	if !verdict.OK {
+		t.Fatalf("explicit LLM probe failed: %s", verdict.Error)
+	}
+
+	if path := up.Last(t).Path; !strings.HasSuffix(path, "/chat/completions") {
+		t.Errorf("upstream path = %q, want the chat completions lane", path)
+	}
+}
+
 // TestModelTestRejectsAnUnknownKind pins the contract the other media kinds rely
 // on: an endpoint with no probe behind it is refused, not silently answered by
 // the chat lane that would report a false failure.
