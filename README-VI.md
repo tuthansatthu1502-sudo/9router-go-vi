@@ -13,16 +13,16 @@ Bản dịch nháp bằng máy chỉ là đầu vào để rà soát, không đ�
 
 ## Build và kiểm thử
 
-Thực hiện trên GitHub Actions bằng **Build and verify Vietnamese gateway** (`vi-build.yml`). Workflow lấy bản upstream mới nhất, bao gồm experimental vì máy đang theo kênh này, kiểm tra commit thuộc lịch sử `main`, rồi ghép lớp Việt hóa. Nó kiểm tra danh mục, biến chèn, frontend, Svelte, Go, router thật và mở binary bằng Chromium. Số đo tải trang dùng ba ngữ cảnh trình duyệt mới cho mỗi ngôn ngữ; ảnh chụp và số liệu nằm trong artifact.
+Thực hiện theo yêu cầu trên GitHub Actions bằng **Build and verify Vietnamese gateway** (`vi-build.yml`). Chọn bản phát hành upstream cần xử lý; workflow xác minh commit thuộc lịch sử `main`, rồi ghép mod riêng và lớp Việt hóa. Nó kiểm tra danh mục, biến chèn, frontend, Svelte, Go, router thật và mở binary bằng Chromium. Số đo tải trang dùng ba ngữ cảnh trình duyệt mới cho mỗi ngôn ngữ; ảnh chụp và số liệu nằm trong artifact.
 
 Plugin thay nội dung giao diện trong lúc biên dịch. Danh mục dịch không được tải từ dịch vụ ngoài ở thời gian chạy; không có bộ quét DOM để thay văn bản người dùng. Các bài kiểm tra bảo toàn khóa cấu hình, giá trị yêu cầu, ID và ví dụ mã nằm trong `web/scripts/vi/catalogue.test.ts`.
 
 ## Cập nhật luôn kèm Việt hóa
 
-- Actions kiểm tra bản upstream mới mỗi giờ. Nếu có câu mới chưa được dịch, workflow dừng và xuất `missing.json`; **không** phát hành bản dịch thiếu.
+- Không có lịch kiểm tra upstream. Chỉ chạy build khi người dùng báo có bản mới hoặc yêu cầu rõ ràng. Nếu có câu mới chưa được dịch, workflow dừng và xuất `missing.json`; **không** phát hành bản dịch thiếu.
 - Khi đầy đủ bản dịch và vượt toàn bộ kiểm thử, Actions tạo một release riêng tư có binary Linux x64, `SHA256SUMS.txt` và `vi-build.json` ghi nguồn build.
-- Máy đã cài bản VI dùng timer `9router-go-vi-update.timer` để tải release đã kiểm thử. Installer kiểm tra SHA-256, lưu binary và bản sao SQLite bằng API backup, rồi khởi động lại riêng `9router-go.service`.
-- `9router-go update` yêu cầu Actions build bản mới nhất và cài bản VI đã sẵn sàng. Lượt build mới cần vài phút; timer sẽ nhận bản đó khi kiểm thử hoàn tất. Có thể chạy lại lệnh để nhận ngay bản vừa phát hành.
+- Không bật timer tự động cài đặt. Build hoặc phát hành không tự cài lên máy; chỉ cài khi người dùng yêu cầu riêng. Installer kiểm tra SHA-256, lưu binary và bản sao SQLite bằng API backup, rồi khởi động lại riêng `9router-go.service`.
+- Không dùng `9router-go update` trong quy trình build thủ công vì lệnh này có thể cài release. Khi được yêu cầu build, dispatch `vi-build.yml` trên GitHub Actions cho tag upstream đã xác nhận.
 - Nếu kiểm tra sức khỏe thất bại, installer khôi phục binary và lệnh khởi chạy cũ. Bản sao SQLite được giữ để phục hồi có kiểm soát, không tự ghi đè dữ liệu đang hoạt động.
 - Kênh tự cập nhật gốc được tắt trong binary VI để tránh thay thế bằng bản không có tiếng Việt. Tác vụ cập nhật không đồng bộ hay sửa danh sách model của OpenCode.
 
@@ -30,6 +30,6 @@ Chỉ phát hành private; tải bằng GitHub CLI đã đăng nhập. Không đ
 
 ## Bổ sung bản dịch khi upstream đổi giao diện
 
-Chạy `Vietnamese catalogue`, hoặc dùng báo cáo thiếu của lượt build định kỳ. Có thể tạo nháp bằng tùy chọn `translate`, tiếp tục cache bằng `resume_run`. Rà câu trong ngữ cảnh tệp/dòng được ghi trong `strings.json`; sửa thuật ngữ và cảnh báo trước khi nhập bằng `python3 scripts/vi/apply-review.py <vi-draft.json>`. Commit danh mục và chạy lại workflow build. Không đánh dấu đã rà chỉ dựa vào việc máy dịch tạo đủ khóa.
+Chạy `Vietnamese catalogue` thủ công hoặc dùng báo cáo thiếu của lượt build vừa chạy. Có thể tạo nháp bằng tùy chọn `translate`, tiếp tục cache bằng `resume_run`. Rà câu trong ngữ cảnh tệp/dòng được ghi trong `strings.json`; sửa thuật ngữ và cảnh báo trước khi nhập bằng `python3 scripts/vi/apply-review.py <vi-draft.json>`. Commit danh mục và chạy lại workflow build. Không đánh dấu đã rà chỉ dựa vào việc máy dịch tạo đủ khóa.
 
 Để nhập các câu vừa rà thủ công vào cả danh mục và lớp ưu tiên, dùng `python3 scripts/vi/apply-review.py --reviewed <cac-cau-da-ra.json>`. Báo cáo độ phủ kiểm tra cả nhãn, gợi ý động, cảnh báo và thông báo thao tác; kiểm thử Chromium còn xác nhận thông báo lưu cấu hình OpenCode và hướng dẫn giữ token đã được dịch.

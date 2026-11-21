@@ -3301,5 +3301,16 @@
   "Configure your own confidence threshold required to trigger a model switch.": "Tự đặt ngưỡng độ tin cậy cần đạt để chuyển mô hình.",
   "Supports image input": "Hỗ trợ ảnh đầu vào",
   "Supports reasoning / thinking": "Hỗ trợ suy luận / tư duy",
-  "Uncensored / unrestricted — accepts prompts a filtered model refuses": "Không kiểm duyệt / không hạn chế — chấp nhận lời nhắc mà mô hình có bộ lọc từ chối"
+  "Uncensored / unrestricted — accepts prompts a filtered model refuses": "Không kiểm duyệt / không hạn chế — chấp nhận lời nhắc mà mô hình có bộ lọc từ chối",
+  "Application description": "Mô tả ứng dụng",
+  "A short description shown in the dashboard footer.": "Mô tả ngắn hiển thị ở chân trang bảng điều khiển.",
+  "Tagline": "Khẩu hiệu",
+  "Your gateway, your rules": "Cổng kết nối của bạn, quy tắc của bạn",
+  "Shown on the login screen beneath the app name.": "Hiển thị bên dưới tên ứng dụng trên màn hình đăng nhập.",
+  "Login logo URL": "URL logo đăng nhập",
+  "An HTTPS URL, or a local absolute path such as /login-logo.png": "URL HTTPS hoặc đường dẫn tuyệt đối cục bộ, chẳng hạn /login-logo.png",
+  "Tray app name": "Tên ứng dụng trên khay hệ thống",
+  "Name shown in the system tray companion.": "Tên hiển thị trong ứng dụng đồng hành trên khay hệ thống.",
+  "Tray icon URL": "URL biểu tượng khay hệ thống",
+  "An HTTPS URL for the tray companion icon (.ico, .png).": "URL HTTPS của biểu tượng ứng dụng đồng hành trên khay hệ thống (.ico, .png)."
 }
