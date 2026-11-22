@@ -26,6 +26,11 @@ def apply_feature_overlay(dest, overlay_sha):
                                      overlay_sha, '--', *files], cwd=ROOT)
     if not patch:
         raise SystemExit('OpenCode feature overlay is empty; refusing an incomplete build')
+    # exp.12 ships client.ts with CRLF; match the LF overlay without relaxing context checks.
+    client = dest / 'web/src/api/client.ts'
+    raw = client.read_bytes()
+    if b'\r\n' in raw:
+        client.write_bytes(raw.replace(b'\r\n', b'\n'))
     command = ['git', 'apply', '--directory=' + dest.name]
     # Never replace an updated upstream file with our older copy. Context must
     # still match; an incompatible release needs a reviewed overlay update.
