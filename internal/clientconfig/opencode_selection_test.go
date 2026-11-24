@@ -37,7 +37,7 @@ func TestOpenCodeMultiModelMergePreservesConfiguration(t *testing.T) {
       "npm": "@ai-sdk/openai-compatible", "name": "My gateway",
       "options": {"apiKey": "saved-secret", "timeout": 12345},
       "models": {
-        "kept/model": {"name": "Keep me", "limit": {"context": 999999}},
+        "removed/model": {"name": "Remove me when deselected", "limit": {"context": 999999}},
         "glm/glm-5.3": {"name": "My GLM", "variants": {"my-effort": {"reasoningEffort": "high"}}, "options": {"temperature": 0.2}}
       }
     }
@@ -67,7 +67,7 @@ func TestOpenCodeMultiModelMergePreservesConfiguration(t *testing.T) {
 	for _, keep := range []string{
 		"// keep my comments and custom options", `"other": {"npm": "custom-adapter"`,
 		`"name": "My gateway"`, `"apiKey": "saved-secret"`, `"timeout": 12345`,
-		`"kept/model": {"name": "Keep me", "limit": {"context": 999999}}`,
+		`"My GLM"`,
 		`"variants": {"my-effort": {"reasoningEffort": "high"}}`, `"temperature": 0.2`,
 		`"description": "My explorer"`, `"tools": {"edit": false}`, `"my-server"`,
 		`"model": "9router/ag/claude-sonnet-5-5"`, `"baseURL": "http://localhost:20128/v1"`,
@@ -76,11 +76,14 @@ func TestOpenCodeMultiModelMergePreservesConfiguration(t *testing.T) {
 			t.Errorf("configuration lost %q", keep)
 		}
 	}
+	if strings.Contains(got, "removed/model") {
+		t.Errorf("deselected model remained in configuration:\n%s", got)
+	}
 	doc, err := readOpenCodeDocument(opencodePaths(home).Files[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(doc.modelNames()) != 3 {
+	if !reflect.DeepEqual(doc.modelNames(), []string{"glm/glm-5.3", "ag/claude-sonnet-5-5"}) {
 		t.Fatalf("model list = %v", doc.modelNames())
 	}
 	if strings.Contains(got, "9router/9router/") {
