@@ -22,8 +22,20 @@ def apply_feature_overlay(dest, overlay_sha):
     files = manifest['files']
     if not files or any(Path(p).is_absolute() or '..' in Path(p).parts for p in files):
         raise SystemExit('Invalid feature overlay manifest')
+    # exp.15 already accepts explicit LLM probes in the chat lane.
+    probe = 'internal/handlers/media/model_test_ping.go'
+    if 'case "", "llm", "embedding", "image", "tts", "stt", "video", "systemone":' in (dest / probe).read_text():
+        files.remove(probe)
+    # The modal gained a multiline backdrop handler; anchor its overlay on the dialog itself.
+    dialog = 'web/src/components/CliToolsView.svelte'
+    files.remove(dialog)
     patch = subprocess.check_output(['git', 'diff', '--binary', manifest['base_commit'],
                                      overlay_sha, '--', *files], cwd=ROOT)
+    dialog_patch = subprocess.check_output(['git', 'diff', '-U1', manifest['base_commit'], overlay_sha, '--', dialog], cwd=ROOT)
+    backdrop = b'  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">'
+    if backdrop not in (dest / dialog).read_bytes():
+        dialog_patch = dialog_patch.replace(b' ' + backdrop + b'\n-', b'   >\n-')
+    patch += dialog_patch
     if not patch:
         raise SystemExit('OpenCode feature overlay is empty; refusing an incomplete build')
     # exp.12 ships client.ts with CRLF; match the LF overlay without relaxing context checks.
