@@ -1,5 +1,6 @@
 {
   "base_commit": "9763d8c6597a8f97b76c815eb348356377f6cffd",
+  "patches": ["scripts/vi/compatible-model-edit.patch"],
   "files": [
     "internal/clientconfig/adapter.go",
     "internal/clientconfig/opencode.go",
@@ -23,6 +24,7 @@
     ".changes/1-codex-image-models.md",
     ".changes/2-vi-exp10.md",
     ".changes/3-vi-description-coverage.md",
-    ".changes/4-vi-custom-model-llm-probe.md"
+    ".changes/4-vi-custom-model-llm-probe.md",
+    ".changes/8-vi-compatible-model-edit.md"
   ]
 }

@@ -38,6 +38,11 @@ def apply_feature_overlay(dest, overlay_sha):
     patch += dialog_patch
     if not patch:
         raise SystemExit('OpenCode feature overlay is empty; refusing an incomplete build')
+    for name in manifest.get('patches', []):
+        path = Path(name)
+        if path.is_absolute() or '..' in path.parts:
+            raise SystemExit('Invalid feature overlay patch path')
+        patch += subprocess.check_output(['git', 'show', f'{overlay_sha}:{name}'], cwd=ROOT)
     # exp.12 ships client.ts with CRLF; match the LF overlay without relaxing context checks.
     client = dest / 'web/src/api/client.ts'
     raw = client.read_bytes()
