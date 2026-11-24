@@ -3,10 +3,12 @@ package media
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	json "encoding/json/v2"
 
@@ -242,6 +244,9 @@ func (h *CLIToolHandler) HandleCLIToolPost(w http.ResponseWriter, r *http.Reques
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if adapter.ID() == "opencode" && result.Changed {
+		reloadOpenCodeServer(r.Context(), opts)
+	}
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
 		"success": true,
 		"tool":    adapter.ID(),
@@ -284,6 +289,9 @@ func (h *CLIToolHandler) HandleCLIToolDelete(w http.ResponseWriter, r *http.Requ
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if adapter.ID() == "opencode" && result.Changed {
+		reloadOpenCodeServer(r.Context(), opts)
+	}
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
 		"success": true,
 		"tool":    adapter.ID(),
@@ -291,6 +299,29 @@ func (h *CLIToolHandler) HandleCLIToolDelete(w http.ResponseWriter, r *http.Requ
 		"backups": result.Backups,
 		"message": "Settings reset",
 	})
+}
+
+// reloadOpenCodeServer asks a running local OpenCode daemon to reload its
+// configuration after opencode.json changes on disk.
+func reloadOpenCodeServer(ctx context.Context, opts clientconfig.Options) {
+	if opts.Home != "" {
+		return
+	}
+	if home := strings.TrimSpace(os.Getenv("HOME")); home == "" || strings.HasPrefix(home, os.TempDir()) {
+		return
+	}
+	bin, err := exec.LookPath("opencode")
+	if err != nil {
+		return
+	}
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:4096", 200*time.Millisecond)
+	if err != nil {
+		return
+	}
+	_ = conn.Close()
+	reloadCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_ = exec.CommandContext(reloadCtx, bin, "reload", "--server", "http://127.0.0.1:4096").Run()
 }
 
 // optionsFromQuery builds the read-only options GET needs: a caller may point

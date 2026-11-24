@@ -42,7 +42,7 @@ func TestOpenCodeSettingsMultiModelRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	if len(response.CurrentConfig.Models) != 3 || response.CurrentConfig.ActiveModel != "" || !response.CurrentConfig.HasAPIKey {
+	if len(response.CurrentConfig.Models) != 2 || response.CurrentConfig.Models[0] != "ag/model-a" || response.CurrentConfig.Models[1] != "custom/model-c" || response.CurrentConfig.ActiveModel != "" || !response.CurrentConfig.HasAPIKey {
 		t.Fatalf("read-back = %+v", response)
 	}
 	if strings.Contains(rec.Body.String(), "do-not-expose") {
