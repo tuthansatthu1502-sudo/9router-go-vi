@@ -136,6 +136,28 @@ index 0000000..ba4a16d
 +		t.Fatalf("catalog save created custom rows: %v %v", custom, err)
 +	}
 +}
+diff --git a/internal/handlers/dashboard/connections.go b/internal/handlers/dashboard/connections.go
+index 2c38ec1..152f011 100644
+--- a/internal/handlers/dashboard/connections.go
++++ b/internal/handlers/dashboard/connections.go
+@@ -149,7 +149,7 @@ var usageSupportedProviders = []string{
+ 	"commandcode", "commandcode-goat", "deeprelay", "deepseek", "gemini-cli", "gemini-web", "github", "glm", "glm-cn",
+ 	"grok-cli", "groq", "kimi", "kiro", "minimax", "minimax-cn", "minimax-code",
+ 	"minimax-code-global", "ollama", "opendesign",
+-	"free-pi", "freebuff", "opencode-go", "opencode-zen", "qoder", "qoder-cn", "trae",
++	"free-pi", "freebuff", "opencode-go", "opencode-zen", "qoder", "qoder-cn", "synthetic", "trae",
+ 	"vercel-ai-gateway", "xiaomi-mimo", "zed",
+ 	"zcode",
+ }
+@@ -159,7 +159,7 @@ var usageSupportedProviders = []string{
+ var usageApikeyProviders = []string{
+ 	"clinepass", "cloudflare-ai", "codebuddy-cn", "codebuddy-intl", "commandcode", "commandcode-goat", "deeprelay", "deepseek", "gemini-web", "glm",
+ 	"glm-cn", "groq", "kimi", "kiro", "minimax", "minimax-cn", "ollama",
+-	"free-pi", "freebuff", "opencode-go", "opencode-zen", "opendesign", "qoder", "qoder-cn",
++	"free-pi", "freebuff", "opencode-go", "opencode-zen", "opendesign", "qoder", "qoder-cn", "synthetic",
+ 	"vercel-ai-gateway", "xiaomi-mimo",
+ }
+ 
 diff --git a/internal/handlers/dashboard/model_caps.go b/internal/handlers/dashboard/model_caps.go
 index ff8641c..17f77ad 100644
 --- a/internal/handlers/dashboard/model_caps.go
@@ -345,10 +367,10 @@ index 0000000..123ed30
 +}
 diff --git a/internal/handlers/dashboard/usage_quota_buckets_test.go b/internal/handlers/dashboard/usage_quota_buckets_test.go
 new file mode 100644
-index 0000000..b9a2da2
+index 0000000..0a78a58
 --- /dev/null
 +++ b/internal/handlers/dashboard/usage_quota_buckets_test.go
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,98 @@
 +package dashboard
 +
 +import (
@@ -384,6 +406,12 @@ index 0000000..b9a2da2
 +				}
 +			}
 +		})
++	}
++	if !strSliceContains(usageSupportedProviders, "synthetic") || !strSliceContains(usageApikeyProviders, "synthetic") {
++		t.Fatal("synthetic missing from usage provider lists")
++	}
++	if !isUsageEligibleConnection(testUsageConn("synthetic", "apikey")) {
++		t.Fatal("synthetic apikey connection should be usage eligible")
 +	}
 +}
 +
@@ -806,7 +834,7 @@ index 0000000..628bafa
 +}
 diff --git a/web/e2e/allProviderModelEdit.test.ts b/web/e2e/allProviderModelEdit.test.ts
 new file mode 100644
-index 0000000..0bd0887
+index 0000000..a9c456c
 --- /dev/null
 +++ b/web/e2e/allProviderModelEdit.test.ts
 @@ -0,0 +1,152 @@
@@ -825,7 +853,9 @@ index 0000000..0bd0887
 +const saveButton = () => page.getByRole('button', { name: /^(Save|Lưu)$/ })
 +const editTitle = () => page.getByRole('heading', { name: /^(Edit Model|Chỉnh sửa mô hình)$/ })
 +const rowCheckboxes = () => page.locator('input[type="checkbox"][aria-label]')
-+const checkboxFor = (id: string) => page.locator(`input[type="checkbox"][aria-label$=${JSON.stringify(' ' + id)}]`)
++const checkboxFor = (id: string) => page.locator(`input[type="checkbox"][aria-label$=${JSON.stringify(id)}]`)
++const rowCardFor = (id: string) =>
++  page.locator('div.rounded-lg').filter({ has: checkboxFor(id) }).filter({ has: page.locator('[data-testid$="-model-edit"]') }).first()
 +
 +async function storedModels() {
 +  return (await (await page.request.get(app.baseURL + '/api/models/custom')).json()).models
@@ -842,7 +872,7 @@ index 0000000..0bd0887
 +    if (provider === 'openai') {
 +      const selected = rowCheckboxes().first()
 +      const label = (await selected.getAttribute('aria-label'))!
-+      const id = label.slice(label.indexOf(' ') + 1)
++      const id = label.replace(/^(?:Select|Chọn)\s*/, '')
 +      const disabled = await page.request.put(app.baseURL + '/api/models/disabled/openai', { data: [id] })
 +      expect(disabled.ok()).toBe(true)
 +      await page.reload()
@@ -885,8 +915,7 @@ index 0000000..0bd0887
 +  await page.getByRole('button', { name: /Add Model$|Thêm mô hình$/ }).first().click()
 +  await page.locator('#add-custom-model-id').fill('vendor/form-added-model')
 +  await page.getByRole('button', { name: /Add Model$|Thêm mô hình$/ }).last().click()
-+  const row = checkboxFor('vendor/form-added-model').locator('xpath=..')
-+  await row.locator('[data-testid$="-model-edit"]').click()
++  await rowCardFor('vendor/form-added-model').locator('[data-testid$="-model-edit"]').click()
 +  await page.locator('#add-custom-model-out').fill('700')
 +  await saveButton().click()
 +  await editTitle().waitFor({ state: 'hidden' })
@@ -911,7 +940,7 @@ index 0000000..0bd0887
 +      } })
 +      expect(seeded.ok()).toBe(true)
 +      await page.goto(`${app.baseURL}/dashboard/providers/${provider}`)
-+      const customRow = page.locator('div').filter({ has: checkboxFor(id) }).filter({ has: page.locator('[data-testid$="-model-edit"]') }).last()
++      const customRow = rowCardFor(id)
 +      await customRow.locator('[data-testid$="-model-edit"]').click()
 +      expect(await page.locator('#add-custom-model-id').inputValue()).toBe(id)
 +      expect(await page.locator('#add-custom-model-type').inputValue()).toBe(kind)
@@ -930,7 +959,7 @@ index 0000000..0bd0887
 +        expect(matches[0].caps.tools).toBe(true)
 +      }
 +      await page.reload()
-+      await customRow.locator('[data-testid$="-model-edit"]').click()
++      await rowCardFor(id).locator('[data-testid$="-model-edit"]').click()
 +      expect(await page.locator('#edit-model-name').inputValue()).toBe('Saved ' + kind)
 +    }
 +  }
@@ -948,8 +977,7 @@ index 0000000..0bd0887
 +  } })
 +  expect(alias.ok()).toBe(true)
 +  await page.goto(app.baseURL + '/dashboard/providers/' + node.id)
-+  const row = checkboxFor(id).locator('xpath=..')
-+  await row.getByTestId('compatible-model-edit').click()
++  await rowCardFor(id).getByTestId('compatible-model-edit').click()
 +  await page.locator('#add-custom-model-out').fill('800')
 +  await saveButton().click()
 +  await editTitle().waitFor({ state: 'hidden' })
@@ -959,11 +987,11 @@ index 0000000..0bd0887
 +  const aliases = await (await page.request.get(app.baseURL + '/api/models/alias')).json()
 +  expect(aliases.aliases['legacy-edit-alias']).toBe(node.id + '/' + id)
 +  await page.reload()
-+  await row.getByTestId('compatible-model-edit').click()
++  await rowCardFor(id).getByTestId('compatible-model-edit').click()
 +  expect(await page.locator('#add-custom-model-out').inputValue()).toBe('800')
 +}, 60_000)
 diff --git a/web/e2e/customModelEditDelete.test.ts b/web/e2e/customModelEditDelete.test.ts
-index ce2335f..755333d 100644
+index ce2335f..4817940 100644
 --- a/web/e2e/customModelEditDelete.test.ts
 +++ b/web/e2e/customModelEditDelete.test.ts
 @@ -48,7 +48,8 @@ afterAll(async () => {
@@ -971,7 +999,7 @@ index ce2335f..755333d 100644
  describe('custom model edit and delete', () => {
    test('editing the request body persists it and keeps other fields', async () => {
 -    await page.getByTitle('Edit model').first().click()
-+    await page.locator(`input[type="checkbox"][aria-label$=${JSON.stringify(' ' + MODEL_ID)}]`)
++    await page.locator(`input[type="checkbox"][aria-label$=${JSON.stringify(MODEL_ID)}]`)
 +      .locator('xpath=..').getByTitle('Edit model').click()
      const field = page.getByLabel('Custom request body (JSON, optional)')
      expect(await field.inputValue()).toContain('"temperature": 0.7')
@@ -1191,15 +1219,11 @@ index 7dd1346..42ef346 100644
 \ No newline at end of file
 +})
 diff --git a/web/src/components/connections/ProviderDetailView.svelte b/web/src/components/connections/ProviderDetailView.svelte
-index 01a3acb..c4e8536 100644
+index 01a3acb..3efa631 100644
 --- a/web/src/components/connections/ProviderDetailView.svelte
 +++ b/web/src/components/connections/ProviderDetailView.svelte
-@@ -292,14 +292,16 @@
-   // Models state
-   let customModels = $state<CustomModelData[]>([])
-   let disabledModelIds = $state<string[]>([])
--  let builtInModels = $derived(getModelsByProviderId(providerId).filter(isChatModel))
-+  let builtInModels = $derived(getModelsByProviderId(providerId))
+@@ -295,11 +295,13 @@
+   let builtInModels = $derived(getModelsByProviderId(providerId).filter(isChatModel))
    let providerCustomModels = $derived(
      customModels.filter(
 -      (m) => (m.providerAlias === storageAlias || m.providerAlias === providerId) && isChatModel(m)
@@ -1377,7 +1401,15 @@ index 01a3acb..c4e8536 100644
              <!-- Disable button -->
              <button
                type="button"
-@@ -5826,6 +5832,7 @@
+@@ -5183,6 +5189,7 @@
+         type="button"
+         onclick={() => {
+           editingModel = null
++          editingCatalog = false
+           showAddCustomModelModal = true
+         }}
+         class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-primary/40 px-3 py-2 text-xs text-primary transition-colors hover:border-primary hover:bg-primary/5 sm:w-auto cursor-pointer"
+@@ -5826,9 +5833,11 @@
    isOpen={showAddCustomModelModal}
    providerAlias={storageAlias}
    editing={editingModel}
@@ -1385,6 +1417,10 @@ index 01a3acb..c4e8536 100644
    onClose={() => {
      showAddCustomModelModal = false
      editingModel = null
++    editingCatalog = false
+   }}
+   onSave={submitAddCustomModel}
+   onBulkSaved={handleBulkModelsSaved}
 diff --git a/web/src/components/quota/QuotaTable.svelte b/web/src/components/quota/QuotaTable.svelte
 index b0870ca..9ac5a4b 100644
 --- a/web/src/components/quota/QuotaTable.svelte
