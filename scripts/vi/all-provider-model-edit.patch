@@ -668,10 +668,10 @@ index 0000000..b497e1e
 +}
 diff --git a/web/e2e/allProviderModelEdit.test.ts b/web/e2e/allProviderModelEdit.test.ts
 new file mode 100644
-index 0000000..7070369
+index 0000000..4cfafb1
 --- /dev/null
 +++ b/web/e2e/allProviderModelEdit.test.ts
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,148 @@
 +import { afterAll, beforeAll, expect, test } from 'bun:test'
 +import type { Page } from '@playwright/test'
 +import { startDashboard, type Dashboard } from './harness'
@@ -761,7 +761,7 @@ index 0000000..7070369
 +    nodes.push((await response.json()).node.id)
 +  }
 +  for (const provider of ['openai', ...nodes]) {
-+    for (const kind of ['llm', 'image', 'embedding', 'tts', 'stt']) {
++    for (const kind of ['llm', 'image', 'embedding', 'tts', 'stt', 'video']) {
 +      const id = `vendor/vi-edit-${kind}`
 +      const seeded = await page.request.post(app.baseURL + '/api/models/custom', { data: {
 +        providerAlias: provider, id, type: kind, name: 'Keep name',
@@ -793,6 +793,33 @@ index 0000000..7070369
 +    }
 +  }
 +}, 120_000)
++
++test('editing a legacy compatible alias creates one scoped row and keeps the alias', async () => {
++  const response = await page.request.post(app.baseURL + '/api/provider-nodes', { data: {
++    name: 'legacy editor', prefix: 'legacy-edit', type: 'openai-compatible', urlSuffix: 'legacy-edit',
++  } })
++  expect(response.ok()).toBe(true)
++  const node = (await response.json()).node
++  const id = 'vendor/legacy-edit-model'
++  const alias = await page.request.put(app.baseURL + '/api/models/alias', { data: {
++    alias: 'legacy-edit-alias', model: node.id + '/' + id,
++  } })
++  expect(alias.ok()).toBe(true)
++  await page.goto(app.baseURL + '/dashboard/providers/' + node.id)
++  const row = page.locator('input[aria-label=' + JSON.stringify('Select ' + id) + ']').locator('xpath=..')
++  await row.getByTestId('compatible-model-edit').click()
++  await page.locator('#add-custom-model-out').fill('800')
++  await saveButton().click()
++  await editTitle().waitFor({ state: 'hidden' })
++  const saved = (await storedModels()).filter((m: any) => m.id === id && m.providerAlias === node.id)
++  expect(saved.length).toBe(1)
++  expect(saved[0].maxOutput).toBe(800)
++  const aliases = await (await page.request.get(app.baseURL + '/api/models/alias')).json()
++  expect(aliases.aliases['legacy-edit-alias']).toBe(node.id + '/' + id)
++  await page.reload()
++  await row.getByTestId('compatible-model-edit').click()
++  expect(await page.locator('#add-custom-model-out').inputValue()).toBe('800')
++}, 60_000)
 diff --git a/web/e2e/customModelEditDelete.test.ts b/web/e2e/customModelEditDelete.test.ts
 index ce2335f..c1677a1 100644
 --- a/web/e2e/customModelEditDelete.test.ts
@@ -903,7 +930,7 @@ index 4763070..c501aea 100644
      request<{ success: boolean }>('/api/models/custom', {
        method: 'POST',
 diff --git a/web/src/components/connections/AddCustomModelModal.svelte b/web/src/components/connections/AddCustomModelModal.svelte
-index 2570c25..077ae93 100644
+index 2570c25..da7695e 100644
 --- a/web/src/components/connections/AddCustomModelModal.svelte
 +++ b/web/src/components/connections/AddCustomModelModal.svelte
 @@ -33,15 +33,17 @@
@@ -949,6 +976,15 @@ index 2570c25..077ae93 100644
        caps = { ...defaultCaps(), ...editing?.caps }
        limits = { contextWindow: editing?.contextWindow ?? 0, maxOutput: editing?.maxOutput ?? 0 }
        modelType = (editing?.type as CustomModelType | undefined) ?? 'llm'
+@@ -122,7 +126,7 @@
+     return id.startsWith(prefix) ? id.slice(prefix.length) : id
+   }
+ 
+-  let cleanId = $derived(plan.ids.length === 1 ? plan.ids[0] : stripAlias(modelId.trim()))
++  let cleanId = $derived(editing?.id ?? (plan.ids.length === 1 ? plan.ids[0] : stripAlias(modelId.trim())))
+ 
+   async function handleTest() {
+     if (!cleanId || testStatus === 'testing') return
 @@ -172,7 +176,7 @@
      if (!cleanId || saving) return
      saving = true
