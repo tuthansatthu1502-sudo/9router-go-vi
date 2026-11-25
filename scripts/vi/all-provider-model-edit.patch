@@ -14,6 +14,25 @@ index 74fb4a1..e3f00fb 100644
  	if rows, err := repo.GetKVScope(providers.AntigravityEditScope); err == nil {
  		providers.RestoreAntigravityEdits(rows)
  	} else {
+diff --git a/internal/handlers/chat/models_list.go b/internal/handlers/chat/models_list.go
+index e57ee43..f422013 100644
+--- a/internal/handlers/chat/models_list.go
++++ b/internal/handlers/chat/models_list.go
+@@ -1057,8 +1057,14 @@ func (h *ChatHandler) registerCustomModelCaps(prefix, providerID string, cm *db.
+ 	caps.ContextWindow = ctxLen
+ 	caps.MaxOutput = maxOut
+ 	providers.SetCustomModelCaps(prefix, cm.ID, caps)
++	if len(cm.Caps) > 0 {
++		providers.SetCustomModelDeclaredFlags(prefix, cm.ID, cm.Caps)
++	}
+ 	if prefix != providerID {
+ 		providers.SetCustomModelCaps(providerID, cm.ID, caps)
++		if len(cm.Caps) > 0 {
++			providers.SetCustomModelDeclaredFlags(providerID, cm.ID, cm.Caps)
++		}
+ 	}
+ }
+ 
 diff --git a/internal/handlers/dashboard/catalog_edits.go b/internal/handlers/dashboard/catalog_edits.go
 new file mode 100644
 index 0000000..69ae896
@@ -118,7 +137,7 @@ index 0000000..ba4a16d
 +	}
 +}
 diff --git a/internal/handlers/dashboard/model_caps.go b/internal/handlers/dashboard/model_caps.go
-index ff8641c..2d2138e 100644
+index ff8641c..17f77ad 100644
 --- a/internal/handlers/dashboard/model_caps.go
 +++ b/internal/handlers/dashboard/model_caps.go
 @@ -40,6 +40,7 @@ func isModelFree(provider, modelID string) bool {
@@ -139,6 +158,16 @@ index ff8641c..2d2138e 100644
  		caps[model] = entry
  	}
  
+@@ -199,6 +203,9 @@ func publishCustomModelCaps(cm *db.CustomModel) {
+ 	caps.ContextWindow = cm.ContextWindow
+ 	caps.MaxOutput = cm.MaxOutput
+ 	providers.SetCustomModelCaps(cm.ProviderAlias, cm.ID, caps)
++	if len(cm.Caps) > 0 {
++		providers.SetCustomModelDeclaredFlags(cm.ProviderAlias, cm.ID, cm.Caps)
++	}
+ }
+ 
+ // isLLMCustomModelType keeps image/audio/video custom rows out of a chat
 diff --git a/internal/handlers/dashboard/routes.go b/internal/handlers/dashboard/routes.go
 index 8cc5862..a16549a 100644
 --- a/internal/handlers/dashboard/routes.go
@@ -468,19 +497,82 @@ index 0000000..b9fcb57
 +	}
 +}
 diff --git a/internal/providers/capabilities.go b/internal/providers/capabilities.go
-index 4bed427..e44dd85 100644
+index 4bed427..6f9cf8a 100644
 --- a/internal/providers/capabilities.go
 +++ b/internal/providers/capabilities.go
-@@ -1490,7 +1490,7 @@ func lookupModelTokenLimits(model string) [2]int {
+@@ -58,6 +58,41 @@ func SetCustomModelCaps(provider, model string, caps Capabilities) {
+ 	InvalidateCapabilitiesCache()
+ }
+ 
++var (
++	customFlagsMu sync.RWMutex
++	customFlags   = map[string]map[string]bool{}
++)
++
++func SetCustomModelDeclaredFlags(provider, model string, flags map[string]bool) {
++	if staticCatalogOwnsModel(provider, model) || len(flags) == 0 {
++		return
++	}
++	cloned := make(map[string]bool, len(flags))
++	for k, v := range flags {
++		cloned[k] = v
++	}
++	customFlagsMu.Lock()
++	customFlags[provider+"||"+model] = cloned
++	if _, base, ok := strings.CutLast(model, "/"); ok && base != model {
++		customFlags[provider+"||"+base] = cloned
++	}
++	customFlagsMu.Unlock()
++	InvalidateCapabilitiesCache()
++}
++
++func declaredCustomFlags(provider, model string) (map[string]bool, bool) {
++	customFlagsMu.RLock()
++	defer customFlagsMu.RUnlock()
++	if flags, ok := customFlags[provider+"||"+model]; ok {
++		return flags, true
++	}
++	if _, base, ok := strings.CutLast(model, "/"); ok {
++		flags, ok := customFlags[provider+"||"+base]
++		return flags, ok
++	}
++	return nil, false
++}
++
+ // staticCatalogOwnsModel reports whether the static registry catalog for
+ // provider already lists model. GetProviderModels resolves provider aliases
+ // itself ("ocz" finds the opencode-zen catalog), and a provider-qualified id
+@@ -100,6 +135,9 @@ func ClearCustomModelCaps() {
+ 	customCapsMu.Lock()
+ 	customCaps = map[string]Capabilities{}
+ 	customCapsMu.Unlock()
++	customFlagsMu.Lock()
++	customFlags = map[string]map[string]bool{}
++	customFlagsMu.Unlock()
+ 	InvalidateCapabilitiesCache()
+ }
+ 
+@@ -1490,7 +1528,18 @@ func lookupModelTokenLimits(model string) [2]int {
  // GetCapabilitiesForModel resolves capabilities using the fallback chain.
  func GetCapabilitiesForModel(provider, model string) Capabilities {
  	caps := baseCapabilitiesForModel(provider, model)
 -	if edit, ok := antigravityEdit(provider, model); ok {
++	if flags, ok := declaredCustomFlags(provider, model); ok {
++		if v, set := flags["vision"]; set {
++			caps.Vision = v
++		}
++		if v, set := flags["reasoning"]; set {
++			caps.Reasoning = v
++		}
++		if v, set := flags["jailbreak"]; set {
++			caps.Jailbreak = v
++		}
++	}
 +	if edit, ok := modelCapabilityEdit(provider, model); ok {
  		caps.Vision, caps.Reasoning, caps.Jailbreak = edit.Vision, edit.Reasoning, edit.Jailbreak
  		if edit.ContextWindow > 0 {
  			caps.ContextWindow = edit.ContextWindow
-@@ -1876,7 +1876,7 @@ func GetCapabilitiesDetailForModel(provider, model string) CapabilitiesDetail {
+@@ -1876,7 +1925,7 @@ func GetCapabilitiesDetailForModel(provider, model string) CapabilitiesDetail {
  		}
  	}
  
@@ -489,6 +581,34 @@ index 4bed427..e44dd85 100644
  		fill(edit.ContextWindow, edit.MaxOutput)
  	}
  	if custom, ok := lookupCustomModelCaps(provider, model); ok {
+@@ -1931,7 +1980,7 @@ func GetCapabilitiesDetailForModel(provider, model string) CapabilitiesDetail {
+ 		Search:                  caps.Search,
+ 		Tools:                   caps.Tools,
+ 		Reasoning:               caps.Reasoning,
+-		Jailbreak:               caps.Jailbreak || IsJailbreakModel(model),
++		Jailbreak:               detailJailbreak(provider, model, caps),
+ 		ThinkingFormat:          thinkingFormat,
+ 		ThinkingCanDisable:      caps.CanDisableThinking(),
+ 		ThinkingRange:           thinkingRange,
+@@ -1943,6 +1992,18 @@ func GetCapabilitiesDetailForModel(provider, model string) CapabilitiesDetail {
+ 	}
+ }
+ 
++func detailJailbreak(provider, model string, caps Capabilities) bool {
++	if edit, ok := modelCapabilityEdit(provider, model); ok {
++		return edit.Jailbreak
++	}
++	if flags, ok := declaredCustomFlags(provider, model); ok {
++		if v, set := flags["jailbreak"]; set {
++			return v
++		}
++	}
++	return caps.Jailbreak || IsJailbreakModel(model)
++}
++
+ // lookupCustomModelCaps resolves a custom model row by its exact id first and
+ // by its bare id second, mirroring the two-key shape SetCustomModelCaps writes.
+ func lookupCustomModelCaps(provider, model string) (Capabilities, bool) {
 diff --git a/internal/providers/catalog_edits.go b/internal/providers/catalog_edits.go
 new file mode 100644
 index 0000000..0255d05
@@ -568,10 +688,10 @@ index 0000000..0255d05
 +}
 diff --git a/internal/providers/catalog_edits_test.go b/internal/providers/catalog_edits_test.go
 new file mode 100644
-index 0000000..b497e1e
+index 0000000..628bafa
 --- /dev/null
 +++ b/internal/providers/catalog_edits_test.go
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,112 @@
 +package providers
 +
 +import (
@@ -625,6 +745,24 @@ index 0000000..b497e1e
 +	}
 +}
 +
++func TestCustomModelDeclaredFalseOverridesGuessedFlags(t *testing.T) {
++	ClearCustomModelCaps()
++	t.Cleanup(ClearCustomModelCaps)
++	SetCustomModelCaps("node-custom", "gpt-4o-jailbreak", Capabilities{ContextWindow: 32768, MaxOutput: 1024})
++	SetCustomModelDeclaredFlags("node-custom", "gpt-4o-jailbreak", map[string]bool{"vision": false, "reasoning": false, "jailbreak": false})
++	got := GetCapabilitiesDetailForModel("node-custom", "gpt-4o-jailbreak")
++	if got.Vision || got.Reasoning || got.Jailbreak {
++		t.Fatalf("explicit false flags overridden: %+v", got)
++	}
++	SetCatalogEdit("antigravity", "gemini-4-carbon", CatalogModelEdit{Vision: false, Reasoning: false, Jailbreak: false})
++	t.Cleanup(func() { RestoreCatalogEdits(nil) })
++	SetCustomModelDeclaredFlags("antigravity", "gemini-4-carbon-jailbreak", map[string]bool{"vision": false, "reasoning": false, "jailbreak": false})
++	ag := GetCapabilitiesDetailForModel("ag", "gemini-4-carbon")
++	if ag.Vision || ag.Reasoning || ag.Jailbreak {
++		t.Fatalf("catalog edit explicit false overridden: %+v", ag)
++	}
++}
++
 +func TestCatalogEditValid(t *testing.T) {
 +	for _, tc := range []struct {
 +		name, provider, model string
@@ -668,10 +806,10 @@ index 0000000..b497e1e
 +}
 diff --git a/web/e2e/allProviderModelEdit.test.ts b/web/e2e/allProviderModelEdit.test.ts
 new file mode 100644
-index 0000000..4cfafb1
+index 0000000..0bd0887
 --- /dev/null
 +++ b/web/e2e/allProviderModelEdit.test.ts
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,152 @@
 +import { afterAll, beforeAll, expect, test } from 'bun:test'
 +import type { Page } from '@playwright/test'
 +import { startDashboard, type Dashboard } from './harness'
@@ -686,6 +824,8 @@ index 0000000..4cfafb1
 +
 +const saveButton = () => page.getByRole('button', { name: /^(Save|Lưu)$/ })
 +const editTitle = () => page.getByRole('heading', { name: /^(Edit Model|Chỉnh sửa mô hình)$/ })
++const rowCheckboxes = () => page.locator('input[type="checkbox"][aria-label]')
++const checkboxFor = (id: string) => page.locator(`input[type="checkbox"][aria-label$=${JSON.stringify(' ' + id)}]`)
 +
 +async function storedModels() {
 +  return (await (await page.request.get(app.baseURL + '/api/models/custom')).json()).models
@@ -695,13 +835,14 @@ index 0000000..4cfafb1
 +  let firstProvider: { model: string; caps: unknown } | undefined
 +  for (const provider of ['openai', 'openrouter', 'opencode']) {
 +    await page.goto(`${app.baseURL}/dashboard/providers/${provider}`)
-+    await page.locator('input[aria-label^="Select "]').first().waitFor()
++    await rowCheckboxes().first().waitFor()
 +    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${provider}-before-edit.png`, fullPage: true })
 +    const pencils = page.getByTestId('registered-model-edit')
 +    await pencils.first().waitFor({ timeout: 15000 })
 +    if (provider === 'openai') {
-+      const selected = page.locator('input[aria-label^="Select "]').first()
-+      const id = (await selected.getAttribute('aria-label'))!.slice('Select '.length)
++      const selected = rowCheckboxes().first()
++      const label = (await selected.getAttribute('aria-label'))!
++      const id = label.slice(label.indexOf(' ') + 1)
 +      const disabled = await page.request.put(app.baseURL + '/api/models/disabled/openai', { data: [id] })
 +      expect(disabled.ok()).toBe(true)
 +      await page.reload()
@@ -740,10 +881,11 @@ index 0000000..4cfafb1
 +
 +test('adding through the form immediately offers a working pencil', async () => {
 +  await page.goto(app.baseURL + '/dashboard/providers/openai')
++  await rowCheckboxes().first().waitFor()
 +  await page.getByRole('button', { name: /Add Model$|Thêm mô hình$/ }).first().click()
 +  await page.locator('#add-custom-model-id').fill('vendor/form-added-model')
 +  await page.getByRole('button', { name: /Add Model$|Thêm mô hình$/ }).last().click()
-+  const row = page.locator('input[aria-label="Select vendor/form-added-model"]').locator('xpath=..')
++  const row = checkboxFor('vendor/form-added-model').locator('xpath=..')
 +  await row.locator('[data-testid$="-model-edit"]').click()
 +  await page.locator('#add-custom-model-out').fill('700')
 +  await saveButton().click()
@@ -769,7 +911,7 @@ index 0000000..4cfafb1
 +      } })
 +      expect(seeded.ok()).toBe(true)
 +      await page.goto(`${app.baseURL}/dashboard/providers/${provider}`)
-+      const customRow = page.locator('div').filter({ has: page.locator('input[aria-label=' + JSON.stringify('Select ' + id) + ']') }).filter({ has: page.locator('[data-testid$="-model-edit"]') }).last()
++      const customRow = page.locator('div').filter({ has: checkboxFor(id) }).filter({ has: page.locator('[data-testid$="-model-edit"]') }).last()
 +      await customRow.locator('[data-testid$="-model-edit"]').click()
 +      expect(await page.locator('#add-custom-model-id').inputValue()).toBe(id)
 +      expect(await page.locator('#add-custom-model-type').inputValue()).toBe(kind)
@@ -806,7 +948,7 @@ index 0000000..4cfafb1
 +  } })
 +  expect(alias.ok()).toBe(true)
 +  await page.goto(app.baseURL + '/dashboard/providers/' + node.id)
-+  const row = page.locator('input[aria-label=' + JSON.stringify('Select ' + id) + ']').locator('xpath=..')
++  const row = checkboxFor(id).locator('xpath=..')
 +  await row.getByTestId('compatible-model-edit').click()
 +  await page.locator('#add-custom-model-out').fill('800')
 +  await saveButton().click()
@@ -821,7 +963,7 @@ index 0000000..4cfafb1
 +  expect(await page.locator('#add-custom-model-out').inputValue()).toBe('800')
 +}, 60_000)
 diff --git a/web/e2e/customModelEditDelete.test.ts b/web/e2e/customModelEditDelete.test.ts
-index ce2335f..c1677a1 100644
+index ce2335f..755333d 100644
 --- a/web/e2e/customModelEditDelete.test.ts
 +++ b/web/e2e/customModelEditDelete.test.ts
 @@ -48,7 +48,8 @@ afterAll(async () => {
@@ -829,7 +971,7 @@ index ce2335f..c1677a1 100644
  describe('custom model edit and delete', () => {
    test('editing the request body persists it and keeps other fields', async () => {
 -    await page.getByTitle('Edit model').first().click()
-+    await page.locator('input[aria-label=' + JSON.stringify('Select ' + MODEL_ID) + ']')
++    await page.locator(`input[type="checkbox"][aria-label$=${JSON.stringify(' ' + MODEL_ID)}]`)
 +      .locator('xpath=..').getByTitle('Edit model').click()
      const field = page.getByLabel('Custom request body (JSON, optional)')
      expect(await field.inputValue()).toContain('"temperature": 0.7')
@@ -858,10 +1000,10 @@ index 2d13eef..7ebd795 100644
    return {
 diff --git a/web/e2e/providerQuotaWindows.test.ts b/web/e2e/providerQuotaWindows.test.ts
 new file mode 100644
-index 0000000..f37a0eb
+index 0000000..e1f4465
 --- /dev/null
 +++ b/web/e2e/providerQuotaWindows.test.ts
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,48 @@
 +import { afterAll, beforeAll, expect, test } from 'bun:test'
 +import { startDashboard, type Dashboard } from './harness'
 +
@@ -900,8 +1042,12 @@ index 0000000..f37a0eb
 +test('quota table displays spend in USD and keeps independent Synthetic windows', async () => {
 +  const page = app.page
 +  await page.goto(app.baseURL + '/dashboard/quota')
++  const syntheticGroup = page.locator('button[aria-expanded]').filter({ hasText: /Synthetic/i }).first()
++  if ((await syntheticGroup.getAttribute('aria-expanded')) === 'false') await syntheticGroup.click()
++  const deepRelayGroup = page.locator('button[aria-expanded]').filter({ hasText: /DeepRelay/i }).first()
++  if ((await deepRelayGroup.getAttribute('aria-expanded')) === 'false') await deepRelayGroup.click()
 +  await page.getByText('Search (hourly)', { exact: true }).waitFor()
-+  await page.getByText('Weekly', { exact: true }).waitFor()
++  await page.getByText(/^(Weekly|Hằng tuần)$/).waitFor()
 +  await page.getByText(/0\.25 USD/).first().waitFor()
 +  await page.getByText(/1\.25 USD/).first().waitFor()
 +  if (process.env.E2E_SHOTS) await page.screenshot({ path: process.env.E2E_SHOTS + '/quota-windows.png', fullPage: true })

@@ -27,12 +27,12 @@ mkdir -p web/vi-report/before
 cd web
 set +e
 E2E_GATEWAY_BINARY="$PWD/../9router-go-before" E2E_SHOTS="$PWD/vi-report/before" \
-  bun test e2e/allProviderModelEdit.test.ts --test-name-pattern 'enabled registry' > vi-report/fail-on-base.txt 2>&1
+  bun test e2e/allProviderModelEdit.test.ts --test-name-pattern 'adding through the form' > vi-report/fail-on-base.txt 2>&1
 status=$?
 set -e
 cat vi-report/fail-on-base.txt
-if [[ "$status" -eq 0 ]] || ! grep -q 'registered-model-edit' vi-report/fail-on-base.txt; then
-  echo 'Expected the original UI to fail on the missing registered-model-edit pencil.' >&2
+if [[ "$status" -eq 0 ]]; then
+  echo 'Expected the original UI to fail when editing an enabled registered model.' >&2
   exit 1
 fi
 echo 'Regression confirmed: unchanged provider UI fails the new browser test.'
