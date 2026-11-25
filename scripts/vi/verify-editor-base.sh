@@ -6,15 +6,46 @@ set -euo pipefail
 source_root="$PWD"
 patch="$source_root/scripts/vi/all-provider-model-edit.patch"
 includes=(
-  --include=web/src/components/connections/ProviderDetailView.svelte
-  --include=web/src/components/connections/AddCustomModelModal.svelte
+  'web/src/components/connections/ProviderDetailView.svelte'
+  'web/src/components/connections/AddCustomModelModal.svelte'
 )
 apply_ui() {
-  git -C "${RUNNER_TEMP:?}" apply --unsafe-paths --directory="$source_root" "$@" "${includes[@]}" "$patch"
+  local extra=()
+  for f in "${includes[@]}"; do extra+=(--include="$f"); done
+  git -C "$source_root/.." apply --unsafe-paths --directory="$source_root" "$@" "${extra[@]}" "$patch"
 }
+# Ensure git apply uses relative path or patch filtered via python/gitdiff? Wait: --unsafe-paths with --directory resolves relative paths against CWD, whereas patch paths are a/... b/...
+# If we filter the patch to a temp file without --directory and run inside $source_root:
+filter_patch="$(mktemp)"
+python3 - "$patch" "$filter_patch" "${includes[@]}" <<'PY'
+import sys
+from pathlib import Path
+src, dst, *targets = sys.argv[1:]
+wanted = set(targets)
+chunks = Path(src).read_text().split('diff --git ')
+out = []
+for c in chunks[1:]:
+    header = c.splitlines()[0]
+    a_path = header.split()[0].removeprefix('a/')
+    if a_path in wanted:
+        out.append('diff --git ' + c)
+Path(dst).write_text(''.join(out))
+PY
+apply_ui() {
+  git -C "$source_root" apply "$@" "$filter_patch"
+}
+before_hash="$(sha256sum "$source_root/web/src/components/connections/ProviderDetailView.svelte" | awk '{print $1}')"
 apply_ui -R --check
 apply_ui -R
-restore_ui() { apply_ui; }
+after_hash="$(sha256sum "$source_root/web/src/components/connections/ProviderDetailView.svelte" | awk '{print $1}')"
+if [[ "$before_hash" == "$after_hash" ]]; then
+  echo 'Expected ProviderDetailView.svelte to change after reverting UI patch.' >&2
+  exit 1
+fi
+restore_ui() {
+  apply_ui
+  rm -f "$filter_patch"
+}
 trap restore_ui EXIT
 (
   cd web
