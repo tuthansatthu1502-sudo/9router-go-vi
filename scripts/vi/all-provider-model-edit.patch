@@ -159,7 +159,7 @@ index 2c38ec1..152f011 100644
  }
  
 diff --git a/internal/handlers/dashboard/model_caps.go b/internal/handlers/dashboard/model_caps.go
-index ff8641c..17f77ad 100644
+index ff8641c..b84d9fe 100644
 --- a/internal/handlers/dashboard/model_caps.go
 +++ b/internal/handlers/dashboard/model_caps.go
 @@ -40,6 +40,7 @@ func isModelFree(provider, modelID string) bool {
@@ -170,17 +170,37 @@ index ff8641c..17f77ad 100644
  	Vision         bool     `json:"vision"`
  	Search         bool     `json:"search"`
  	Reasoning      bool     `json:"reasoning"`
-@@ -85,6 +86,9 @@ func (h *DashboardHandler) HandleGetModelCaps(w http.ResponseWriter, r *http.Req
+@@ -85,6 +86,29 @@ func (h *DashboardHandler) HandleGetModelCaps(w http.ResponseWriter, r *http.Req
  		if levels := providers.GetThinkingLevels(resolved, model); levels != nil {
  			entry.ThinkingLevels = levels
  		}
 +		if edit, ok := providers.GetCatalogEdit(resolved, model); ok {
 +			entry.Name = edit.Name
 +		}
++		caps[model] = entry
++	}
++	for model, edit := range providers.ListCatalogEdits(resolved) {
++		if _, exists := caps[model]; exists {
++			continue
++		}
++		detail := providers.GetCapabilitiesDetailForModel(resolved, model)
++		entry := modelCaps{
++			Name:          edit.Name,
++			Vision:        detail.Vision,
++			Search:        detail.Search,
++			Reasoning:     detail.Reasoning,
++			Jailbreak:     detail.Jailbreak,
++			ContextWindow: detail.ContextWindow,
++			MaxOutput:     detail.MaxOutput,
++			Free:          isModelFree(resolved, model),
++		}
++		if levels := providers.GetThinkingLevels(resolved, model); levels != nil {
++			entry.ThinkingLevels = levels
++		}
  		caps[model] = entry
  	}
  
-@@ -199,6 +203,9 @@ func publishCustomModelCaps(cm *db.CustomModel) {
+@@ -199,6 +223,9 @@ func publishCustomModelCaps(cm *db.CustomModel) {
  	caps.ContextWindow = cm.ContextWindow
  	caps.MaxOutput = cm.MaxOutput
  	providers.SetCustomModelCaps(cm.ProviderAlias, cm.ID, caps)
@@ -639,15 +659,14 @@ index 4bed427..6f9cf8a 100644
  func lookupCustomModelCaps(provider, model string) (Capabilities, bool) {
 diff --git a/internal/providers/catalog_edits.go b/internal/providers/catalog_edits.go
 new file mode 100644
-index 0000000..0255d05
+index 0000000..ce384c2
 --- /dev/null
 +++ b/internal/providers/catalog_edits.go
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,86 @@
 +package providers
 +
 +import (
-+	json "encoding/json/v2"
-+	"slices"
++	"encoding/json/v2"
 +	"strings"
 +	"sync"
 +	"unicode"
@@ -675,13 +694,29 @@ index 0000000..0255d05
 +}
 +
 +func (e CatalogModelEdit) Valid(provider, model string) bool {
-+	models := GetProviderModels(ResolveAlias(provider))
-+	if ResolveAlias(provider) == "antigravity" {
-+		models = AntigravityDashboardModels()
++	canonical := ResolveAlias(provider)
++	_, known := KnownProviders[canonical]
++	if !known && len(GetProviderModels(canonical)) == 0 {
++		return false
 +	}
-+	return slices.Contains(models, model) && e.ContextWindow >= 0 && e.MaxOutput >= 0 &&
++	return model != "" && utf8.RuneCountInString(model) <= 256 &&
++		!strings.ContainsFunc(model, unicode.IsControl) && !strings.ContainsRune(model, '|') &&
++		e.ContextWindow >= 0 && e.MaxOutput >= 0 &&
 +		(e.ContextWindow == 0 || e.MaxOutput <= e.ContextWindow) &&
 +		utf8.RuneCountInString(e.Name) <= 256 && !strings.ContainsFunc(e.Name, unicode.IsControl)
++}
++
++func ListCatalogEdits(provider string) map[string]CatalogModelEdit {
++	canonical := ResolveAlias(provider)
++	out := map[string]CatalogModelEdit{}
++	catalogEdits.Range(func(k, v any) bool {
++		key := k.(catalogEditKey)
++		if key.provider == canonical {
++			out[key.model] = v.(CatalogModelEdit)
++		}
++		return true
++	})
++	return out
 +}
 +
 +func RestoreCatalogEdits(rows map[string]string) {
@@ -716,10 +751,10 @@ index 0000000..0255d05
 +}
 diff --git a/internal/providers/catalog_edits_test.go b/internal/providers/catalog_edits_test.go
 new file mode 100644
-index 0000000..628bafa
+index 0000000..facaad7
 --- /dev/null
 +++ b/internal/providers/catalog_edits_test.go
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,114 @@
 +package providers
 +
 +import (
@@ -798,11 +833,13 @@ index 0000000..628bafa
 +		valid                 bool
 +	}{
 +		{"registered", "openai", "gpt-4o", CatalogModelEdit{ContextWindow: 1000, MaxOutput: 1000}, true},
++		{"dashboard catalog model", "opencode", "mimo-v2.5-free", CatalogModelEdit{ContextWindow: 262144, MaxOutput: 16384}, true},
 +		{"zero means default", "openai", "gpt-4o", CatalogModelEdit{}, true},
 +		{"negative", "openai", "gpt-4o", CatalogModelEdit{MaxOutput: -1}, false},
 +		{"contradictory", "openai", "gpt-4o", CatalogModelEdit{ContextWindow: 100, MaxOutput: 101}, false},
 +		{"unknown provider", "invented", "gpt-4o", CatalogModelEdit{}, false},
-+		{"unknown model", "openai", "invented", CatalogModelEdit{}, false},
++		{"empty model", "openai", "", CatalogModelEdit{}, false},
++		{"pipe in model", "openai", "bad|id", CatalogModelEdit{}, false},
 +		{"control in name", "openai", "gpt-4o", CatalogModelEdit{Name: "a\nb"}, false},
 +	} {
 +		t.Run(tc.name, func(t *testing.T) {
@@ -1219,7 +1256,7 @@ index 7dd1346..42ef346 100644
 \ No newline at end of file
 +})
 diff --git a/web/src/components/connections/ProviderDetailView.svelte b/web/src/components/connections/ProviderDetailView.svelte
-index 01a3acb..8798249 100644
+index 01a3acb..6e7f948 100644
 --- a/web/src/components/connections/ProviderDetailView.svelte
 +++ b/web/src/components/connections/ProviderDetailView.svelte
 @@ -295,11 +295,13 @@
@@ -1271,7 +1308,7 @@ index 01a3acb..8798249 100644
          source: r.source,
          caps: {
            vision: !!caps?.vision,
-@@ -823,6 +825,21 @@
+@@ -823,6 +825,26 @@
    let addConnectionError = $state('')
    let showAddCustomModelModal = $state(false)
    let editingModel = $state<CustomModelData | null>(null)
@@ -1281,11 +1318,16 @@ index 01a3acb..8798249 100644
 +    const stored = providerCustomModels.find((m) => m.id === id)
 +    const catalog = !compatible && builtInModels.some((m) => m.id === id)
 +    const resolved = modelCaps[id]
++    const item = allAvailableModels.find((m) => m.id === id)
 +    editingCatalog = catalog
 +    editingModel = !catalog && stored ? stored : {
 +      id, type: kind || 'llm', providerAlias: storageAlias,
-+      name: allAvailableModels.find((m) => m.id === id)?.name,
-+      caps: { vision: !!resolved?.vision, reasoning: !!resolved?.reasoning, jailbreak: !!resolved?.jailbreak },
++      name: item?.name,
++      caps: {
++        vision: resolved ? !!resolved.vision : !!item?.caps?.vision,
++        reasoning: resolved ? !!resolved.reasoning : !!item?.caps?.reasoning,
++        jailbreak: !!resolved?.jailbreak,
++      },
 +      contextWindow: resolved?.contextWindow ?? 0, maxOutput: resolved?.maxOutput ?? 0,
 +    }
 +    showAddCustomModelModal = true
@@ -1293,7 +1335,7 @@ index 01a3acb..8798249 100644
    let showEditNodeModal = $state(false)
    let showExportKeysModal = $state(false)
    let showShareProviderModal = $state(false)
-@@ -1234,6 +1251,9 @@
+@@ -1234,6 +1256,9 @@
        untrack(() => {
          if (lastLoadedProviderId !== pid) {
            lastLoadedProviderId = pid
@@ -1303,7 +1345,7 @@ index 01a3acb..8798249 100644
            suggestedModels = []
            thinkingLevel = 'auto'
          }
-@@ -2524,7 +2544,7 @@
+@@ -2524,7 +2549,7 @@
      modelTestErrors[modelId] = null
      if (!silent) activeModelTestError = null
      try {
@@ -1312,7 +1354,28 @@ index 01a3acb..8798249 100644
        if (pid !== providerId) return
        const verdict = parseModelTestVerdict(res)
        modelTestStatuses[modelId] = verdict.status
-@@ -2609,6 +2629,7 @@
+@@ -2602,13 +2627,27 @@
+     }
+   }
+ 
+-  // Custom Model & Node handlers
++  // Keep disabled models from static non-chat catalog entries too, and look
++  // up capabilities under providerId/storageAlias so dashboard-only models work.
++  async function submitRefreshAfterEdit(pid: string, alias: string, storedId?: string) {
++    if (!storedId) return
++    const updatedCaps = await api.getModelCaps(pid).catch(() => null)
++    if (pid === providerId && updatedCaps?.caps[storedId]) {
++      modelCaps = { ...modelCaps, [storedId]: updatedCaps.caps[storedId] }
++    } else if (alias !== pid) {
++      const aliasCaps = await api.getModelCaps(alias).catch(() => null)
++      if (pid === providerId && aliasCaps?.caps[storedId]) {
++        modelCaps = { ...modelCaps, [storedId]: aliasCaps.caps[storedId] }
++      }
++    }
++  }
+   async function submitAddCustomModel(
+     modelId: string,
+     caps?: { vision?: boolean; reasoning?: boolean; jailbreak?: boolean },
      limits?: { contextWindow?: number; maxOutput?: number },
      modelType?: CustomModelType,
      extraBody?: Record<string, unknown>,
@@ -1320,7 +1383,7 @@ index 01a3acb..8798249 100644
    ) {
      // The modal picks the kind; the id is only consulted for a caller that adds
      // a model without going through it.
-@@ -2617,25 +2638,27 @@
+@@ -2617,25 +2656,27 @@
      const alias = storageAlias
      const stored = editingModel
      try {
@@ -1352,7 +1415,25 @@ index 01a3acb..8798249 100644
          ...(kind !== 'llm' ? {} : caps ? { caps } : {}),
          ...(limits?.contextWindow ? { contextWindow: limits.contextWindow } : {}),
          ...(limits?.maxOutput ? { maxOutput: limits.maxOutput } : {}),
-@@ -2862,7 +2885,7 @@
+@@ -2645,15 +2686,11 @@
+       if (pid !== providerId) return
+       showAddCustomModelModal = false
+       editingModel = null
++      editingCatalog = false
+       const modelsData = await fetchProviderModelsData(pid, alias)
+       if (pid !== providerId) return
+       customModels = modelsData.customModels
+-      if (stored) {
+-        const updatedCaps = await api.getModelCaps(alias).catch(() => null)
+-        if (pid === providerId && updatedCaps?.caps[stored.id]) {
+-          modelCaps = { ...modelCaps, [stored.id]: updatedCaps.caps[stored.id] }
+-        }
+-      }
++      await submitRefreshAfterEdit(pid, alias, stored?.id ?? modelId)
+     } catch (err) {
+       alert(`Failed to save custom model: ${err instanceof Error ? err.message : String(err)}`)
+     }
+@@ -2862,7 +2899,7 @@
      compatibleTesting[modelId] = true
      compatibleTestErrors[modelId] = null
      try {
@@ -1361,7 +1442,7 @@ index 01a3acb..8798249 100644
        // Kept absent when the server reports nothing, so the latency sort
        // treats it as unmeasured rather than as the fastest model on the list.
        if (res.latencyMs !== undefined) compatibleTestLatency[modelId] = res.latencyMs
-@@ -4740,7 +4763,7 @@
+@@ -4740,7 +4777,7 @@
                  {tStatus === 'ok' ? 'check_circle' : tStatus === 'blocked' ? 'schedule' : tStatus === 'error' ? 'cancel' : 'smart_toy'}
                </span>
                <div class="flex-1 min-w-0">
@@ -1370,7 +1451,7 @@ index 01a3acb..8798249 100644
                  <div class="flex items-center gap-1 mt-1 flex-wrap">
                    <code class="max-w-[72vw] truncate text-xs text-text-muted font-mono bg-sidebar px-1.5 py-0.5 rounded sm:max-w-[360px]">{fullModelId}</code>
                    <!-- Capability icons, mirroring the registered grid's row:
-@@ -4803,24 +4826,16 @@
+@@ -4803,24 +4840,16 @@
                    {#if tStatus && compatibleTestLatency[row.id] !== undefined}
                      <span class="text-xs text-text-muted font-mono">{compatibleTestLatency[row.id]} ms</span>
                    {/if}
@@ -1396,7 +1477,7 @@ index 01a3acb..8798249 100644
                    <!-- Enable/disable this one row. A disabled row stops being
                         published by /v1/models and disappears from the pickers,
                         which is the difference between this and Delete: the row
-@@ -5131,27 +5146,17 @@
+@@ -5131,27 +5160,16 @@
                </span>
              </div>
  
@@ -1404,7 +1485,6 @@ index 01a3acb..8798249 100644
                <button
                  type="button"
 -                disabled={!model.isCustom && !modelCaps[model.id]}
-+                disabled={!model.isCustom && isChatModel(model) && !modelCaps[model.id]}
                  data-testid="registered-model-edit"
                  aria-label="Edit model"
 -                onclick={() => {
@@ -1426,7 +1506,7 @@ index 01a3acb..8798249 100644
              <!-- Disable button -->
              <button
                type="button"
-@@ -5183,6 +5188,7 @@
+@@ -5183,6 +5201,7 @@
          type="button"
          onclick={() => {
            editingModel = null
@@ -1434,7 +1514,7 @@ index 01a3acb..8798249 100644
            showAddCustomModelModal = true
          }}
          class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-primary/40 px-3 py-2 text-xs text-primary transition-colors hover:border-primary hover:bg-primary/5 sm:w-auto cursor-pointer"
-@@ -5826,9 +5832,11 @@
+@@ -5826,9 +5845,11 @@
    isOpen={showAddCustomModelModal}
    providerAlias={storageAlias}
    editing={editingModel}
