@@ -834,7 +834,7 @@ index 0000000..628bafa
 +}
 diff --git a/web/e2e/allProviderModelEdit.test.ts b/web/e2e/allProviderModelEdit.test.ts
 new file mode 100644
-index 0000000..a9c456c
+index 0000000..27fb6a1
 --- /dev/null
 +++ b/web/e2e/allProviderModelEdit.test.ts
 @@ -0,0 +1,152 @@
@@ -863,7 +863,7 @@ index 0000000..a9c456c
 +
 +test('enabled registry models can be edited without creating custom duplicates', async () => {
 +  let firstProvider: { model: string; caps: unknown } | undefined
-+  for (const provider of ['openai', 'openrouter', 'opencode']) {
++  for (const provider of ['openai', 'anthropic', 'opencode']) {
 +    await page.goto(`${app.baseURL}/dashboard/providers/${provider}`)
 +    await rowCheckboxes().first().waitFor()
 +    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${provider}-before-edit.png`, fullPage: true })
@@ -901,7 +901,7 @@ index 0000000..a9c456c
 +    const caps = (await (await page.request.get(`${app.baseURL}/api/models/caps?provider=${provider}`)).json()).caps
 +    expect(caps[model].contextWindow).toBe(64000)
 +    expect(caps[model].maxOutput).toBe(511)
-+    expect((await storedModels()).some((m: any) => m.id === model && [provider, 'oa', 'or', 'oc'].includes(m.providerAlias))).toBe(false)
++    expect((await storedModels()).some((m: any) => m.id === model && [provider, 'oa', 'oc'].includes(m.providerAlias))).toBe(false)
 +    if (firstProvider) {
 +      const prior = (await (await page.request.get(app.baseURL + '/api/models/caps?provider=openai')).json()).caps[firstProvider.model]
 +      expect(prior).toEqual(firstProvider.caps)
@@ -1219,7 +1219,7 @@ index 7dd1346..42ef346 100644
 \ No newline at end of file
 +})
 diff --git a/web/src/components/connections/ProviderDetailView.svelte b/web/src/components/connections/ProviderDetailView.svelte
-index 01a3acb..3efa631 100644
+index 01a3acb..8798249 100644
 --- a/web/src/components/connections/ProviderDetailView.svelte
 +++ b/web/src/components/connections/ProviderDetailView.svelte
 @@ -295,11 +295,13 @@
@@ -1238,7 +1238,32 @@ index 01a3acb..3efa631 100644
    )
    // Registry order, like upstream: `models` there is getModelsByProviderId()
    // verbatim (providers/[id]/page.js:158) with custom models appended after the
-@@ -401,6 +403,7 @@
+@@ -326,10 +328,9 @@
+       // deleted, so filtering out the non-LLM ones made an imported TTS or video
+       // model unreachable: correctly absent from /v1/models, and equally absent
+       // from the one screen that could remove it. The row carries its kind so
+-      // delete addresses the right key.
+-      const full = `${displayAlias()}/${cm.id}`
+-      if (seen.has(full)) continue
+-      seen.add(full)
++      // Delete addresses the right key.
++      if (seen.has(cm.id)) continue
++      seen.add(cm.id)
+       // The kv store carries no per-row timestamp, so the add date is the
+       // position the row arrived in: the API returns the scope's keys in
+       // insertion order, and the newest write is last. A later row with the
+@@ -346,8 +347,8 @@
+     for (const [alias, full] of Object.entries(modelAliases || {})) {
+       if (typeof full !== 'string' || !full.startsWith(prefix)) continue
+       const id = full.slice(prefix.length)
+-      if (!id || seen.has(full)) continue
+-      seen.add(full)
++      if (!id || seen.has(id)) continue
++      seen.add(id)
+       rows.push({ id, source: 'legacyAlias', alias })
+     }
+     // Display-only A–Z sort (case-insensitive) so the list order is stable
+@@ -401,6 +402,7 @@
        const caps = modelCaps[r.id]
        return {
          id: r.id,
@@ -1246,7 +1271,7 @@ index 01a3acb..3efa631 100644
          source: r.source,
          caps: {
            vision: !!caps?.vision,
-@@ -823,6 +826,21 @@
+@@ -823,6 +825,21 @@
    let addConnectionError = $state('')
    let showAddCustomModelModal = $state(false)
    let editingModel = $state<CustomModelData | null>(null)
@@ -1268,7 +1293,7 @@ index 01a3acb..3efa631 100644
    let showEditNodeModal = $state(false)
    let showExportKeysModal = $state(false)
    let showShareProviderModal = $state(false)
-@@ -1234,6 +1252,9 @@
+@@ -1234,6 +1251,9 @@
        untrack(() => {
          if (lastLoadedProviderId !== pid) {
            lastLoadedProviderId = pid
@@ -1278,7 +1303,7 @@ index 01a3acb..3efa631 100644
            suggestedModels = []
            thinkingLevel = 'auto'
          }
-@@ -2524,7 +2545,7 @@
+@@ -2524,7 +2544,7 @@
      modelTestErrors[modelId] = null
      if (!silent) activeModelTestError = null
      try {
@@ -1287,7 +1312,7 @@ index 01a3acb..3efa631 100644
        if (pid !== providerId) return
        const verdict = parseModelTestVerdict(res)
        modelTestStatuses[modelId] = verdict.status
-@@ -2609,6 +2630,7 @@
+@@ -2609,6 +2629,7 @@
      limits?: { contextWindow?: number; maxOutput?: number },
      modelType?: CustomModelType,
      extraBody?: Record<string, unknown>,
@@ -1295,7 +1320,7 @@ index 01a3acb..3efa631 100644
    ) {
      // The modal picks the kind; the id is only consulted for a caller that adds
      // a model without going through it.
-@@ -2617,25 +2639,27 @@
+@@ -2617,25 +2638,27 @@
      const alias = storageAlias
      const stored = editingModel
      try {
@@ -1327,7 +1352,7 @@ index 01a3acb..3efa631 100644
          ...(kind !== 'llm' ? {} : caps ? { caps } : {}),
          ...(limits?.contextWindow ? { contextWindow: limits.contextWindow } : {}),
          ...(limits?.maxOutput ? { maxOutput: limits.maxOutput } : {}),
-@@ -2862,7 +2886,7 @@
+@@ -2862,7 +2885,7 @@
      compatibleTesting[modelId] = true
      compatibleTestErrors[modelId] = null
      try {
@@ -1336,7 +1361,7 @@ index 01a3acb..3efa631 100644
        // Kept absent when the server reports nothing, so the latency sort
        // treats it as unmeasured rather than as the fastest model on the list.
        if (res.latencyMs !== undefined) compatibleTestLatency[modelId] = res.latencyMs
-@@ -4740,7 +4764,7 @@
+@@ -4740,7 +4763,7 @@
                  {tStatus === 'ok' ? 'check_circle' : tStatus === 'blocked' ? 'schedule' : tStatus === 'error' ? 'cancel' : 'smart_toy'}
                </span>
                <div class="flex-1 min-w-0">
@@ -1345,7 +1370,7 @@ index 01a3acb..3efa631 100644
                  <div class="flex items-center gap-1 mt-1 flex-wrap">
                    <code class="max-w-[72vw] truncate text-xs text-text-muted font-mono bg-sidebar px-1.5 py-0.5 rounded sm:max-w-[360px]">{fullModelId}</code>
                    <!-- Capability icons, mirroring the registered grid's row:
-@@ -4803,24 +4827,16 @@
+@@ -4803,24 +4826,16 @@
                    {#if tStatus && compatibleTestLatency[row.id] !== undefined}
                      <span class="text-xs text-text-muted font-mono">{compatibleTestLatency[row.id]} ms</span>
                    {/if}
@@ -1371,7 +1396,7 @@ index 01a3acb..3efa631 100644
                    <!-- Enable/disable this one row. A disabled row stops being
                         published by /v1/models and disappears from the pickers,
                         which is the difference between this and Delete: the row
-@@ -5131,27 +5147,17 @@
+@@ -5131,27 +5146,17 @@
                </span>
              </div>
  
@@ -1401,7 +1426,7 @@ index 01a3acb..3efa631 100644
              <!-- Disable button -->
              <button
                type="button"
-@@ -5183,6 +5189,7 @@
+@@ -5183,6 +5188,7 @@
          type="button"
          onclick={() => {
            editingModel = null
@@ -1409,7 +1434,7 @@ index 01a3acb..3efa631 100644
            showAddCustomModelModal = true
          }}
          class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-primary/40 px-3 py-2 text-xs text-primary transition-colors hover:border-primary hover:bg-primary/5 sm:w-auto cursor-pointer"
-@@ -5826,9 +5833,11 @@
+@@ -5826,9 +5832,11 @@
    isOpen={showAddCustomModelModal}
    providerAlias={storageAlias}
    editing={editingModel}
