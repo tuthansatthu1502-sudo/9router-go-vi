@@ -76,6 +76,14 @@ jobs:
       - name: Verify installer refuses invalid releases
         if: steps.existing.outputs.skip != 'true'
         run: python3 -m unittest discover -s scripts/vi -p 'test_*.py' -v
+      - name: Prove editor browser regression fails on the original UI
+        if: steps.existing.outputs.skip != 'true'
+        working-directory: vi-source
+        run: |
+          cd web
+          bunx playwright install --with-deps chromium
+          cd ..
+          bash scripts/vi/verify-editor-base.sh
       - name: Build English reference
         if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source

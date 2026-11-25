@@ -316,10 +316,10 @@ index 0000000..123ed30
 +}
 diff --git a/internal/handlers/dashboard/usage_quota_buckets_test.go b/internal/handlers/dashboard/usage_quota_buckets_test.go
 new file mode 100644
-index 0000000..a22c804
+index 0000000..b9a2da2
 --- /dev/null
 +++ b/internal/handlers/dashboard/usage_quota_buckets_test.go
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,92 @@
 +package dashboard
 +
 +import (
@@ -369,13 +369,21 @@ index 0000000..a22c804
 +		{"malformed", `{`, 200, false},
 +		{"missing scope", `{}`, 403, false},
 +		{"unavailable", `{}`, 503, false},
++		{"cancelled history", `cancel`, 200, false},
 +	} {
 +		t.Run(tc.name, func(t *testing.T) {
++			ctx, cancel := context.WithCancel(context.Background())
++			defer cancel()
 +			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 +				if r.Header.Get("Authorization") != "Bearer test-key" {
 +					t.Error("missing auth")
 +				}
 +				if r.URL.Path == "/v1/usage" {
++					if tc.body == "cancel" {
++						cancel()
++						<-r.Context().Done()
++						return
++					}
 +					if r.URL.Query().Get("bucket") != "day" {
 +						t.Error("wrong spend bucket")
 +					}
@@ -387,7 +395,7 @@ index 0000000..a22c804
 +			}))
 +			defer srv.Close()
 +			stubDeepRelayBalance(t, srv.URL)
-+			result := fetchDeepRelayUsage(context.Background(), " test-key ")
++			result := fetchDeepRelayUsage(ctx, " test-key ")
 +			if result.message != "" || result.quotas["Wallet Balance"] == nil {
 +				t.Fatalf("wallet lost: %+v", result)
 +			}
@@ -660,10 +668,10 @@ index 0000000..b497e1e
 +}
 diff --git a/web/e2e/allProviderModelEdit.test.ts b/web/e2e/allProviderModelEdit.test.ts
 new file mode 100644
-index 0000000..6293c04
+index 0000000..7070369
 --- /dev/null
 +++ b/web/e2e/allProviderModelEdit.test.ts
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,121 @@
 +import { afterAll, beforeAll, expect, test } from 'bun:test'
 +import type { Page } from '@playwright/test'
 +import { startDashboard, type Dashboard } from './harness'
@@ -687,6 +695,7 @@ index 0000000..6293c04
 +  let firstProvider: { model: string; caps: unknown } | undefined
 +  for (const provider of ['openai', 'openrouter', 'opencode']) {
 +    await page.goto(`${app.baseURL}/dashboard/providers/${provider}`)
++    await page.locator('input[aria-label^="Select "]').first().waitFor()
 +    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${provider}-before-edit.png`, fullPage: true })
 +    const pencils = page.getByTestId('registered-model-edit')
 +    await pencils.first().waitFor({ timeout: 15000 })
