@@ -143,7 +143,7 @@ async function verifyAntigravityEdit(page, origin) {
   const vision = page.getByRole('switch', { name: 'Thị giác', exact: true })
   await vision.click()
   await max.fill('511')
-  const write = page.waitForResponse(r => r.url().includes('/api/models/antigravity-edit?') && r.request().method() === 'PUT')
+  const write = page.waitForResponse(r => r.url().includes('/api/models/catalog-edit?') && r.request().method() === 'PUT')
   await page.getByRole('button', { name: 'Lưu', exact: true }).click()
   if (!(await write).ok()) throw new Error('Antigravity catalog edit rejected')
   const saved = await caps()
