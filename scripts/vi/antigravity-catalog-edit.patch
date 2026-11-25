@@ -65,6 +65,20 @@ index 0000000..a502391
 +	providers.SetAntigravityEdit(id, *edit)
 +	handlerutil.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 +}
+diff --git a/internal/handlers/dashboard/model_caps.go b/internal/handlers/dashboard/model_caps.go
+index 5e936a6..ff8641c 100644
+--- a/internal/handlers/dashboard/model_caps.go
++++ b/internal/handlers/dashboard/model_caps.go
+@@ -67,6 +67,9 @@ func (h *DashboardHandler) HandleGetModelCaps(w http.ResponseWriter, r *http.Req
+ 
+ 	resolved := providers.ResolveAlias(provider)
+ 	models := providers.GetProviderModels(resolved)
++	if resolved == "antigravity" {
++		models = providers.AntigravityDashboardModels()
++	}
+ 	caps := make(map[string]modelCaps, len(models))
+ 	for _, model := range models {
+ 		detail := providers.GetCapabilitiesDetailForModel(resolved, model)
 diff --git a/internal/handlers/dashboard/routes.go b/internal/handlers/dashboard/routes.go
 index c57a232..8cc5862 100644
 --- a/internal/handlers/dashboard/routes.go
@@ -91,10 +105,10 @@ index 0e5c779..d33bb64 100644
  	r.Get("/api/models/disabled", dashH.HandleGetDisabledModels)
 diff --git a/internal/providers/antigravity_edits.go b/internal/providers/antigravity_edits.go
 new file mode 100644
-index 0000000..0a2359e
+index 0000000..657326f
 --- /dev/null
 +++ b/internal/providers/antigravity_edits.go
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,54 @@
 +package providers
 +
 +import (
@@ -106,6 +120,14 @@ index 0000000..0a2359e
 +// Separate from customModels: imported rows must never shadow a registry model.
 +const AntigravityEditScope = "viAntigravityCatalogEdits"
 +
++// The dashboard also ships legacy chat IDs absent from discovery. Include
++// them in the editor without advertising them as routable models.
++func AntigravityDashboardModels() []string {
++	return append(slices.Clone(GetProviderModels("antigravity")),
++		"gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-2.5-flash-thinking",
++		"gemini-3.1-flash-lite", "gemini-3.5-flash-lite")
++}
++
 +type AntigravityEdit struct {
 +	Vision        bool `json:"vision"`
 +	Reasoning     bool `json:"reasoning"`
@@ -115,7 +137,7 @@ index 0000000..0a2359e
 +}
 +
 +func (e AntigravityEdit) Valid(model string) bool {
-+	return slices.Contains(GetProviderModels("antigravity"), model) && GetProviderModelKind("antigravity", model) == "" &&
++	return slices.Contains(AntigravityDashboardModels(), model) && GetProviderModelKind("antigravity", model) == "" &&
 +		e.ContextWindow >= 0 && e.MaxOutput >= 0 && (e.ContextWindow == 0 || e.MaxOutput <= e.ContextWindow)
 +}
 +

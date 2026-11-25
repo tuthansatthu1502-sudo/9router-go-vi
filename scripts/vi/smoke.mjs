@@ -138,6 +138,7 @@ async function verifyAntigravityEdit(page, origin) {
   const max = page.locator('#add-custom-model-out')
   const caps = async () => (await (await page.request.get(origin + '/api/models/caps?provider=ag')).json()).caps[model]
   const before = await caps()
+  if (await page.locator('[data-testid="registered-model-edit"]:disabled').count()) throw new Error('Missing capabilities for a displayed Antigravity model')
   if (!model || await field.isEditable() || Number(await max.inputValue()) !== before.maxOutput) throw new Error('Incorrect catalog edit defaults')
   const vision = page.getByRole('switch', { name: 'Thị giác', exact: true })
   await vision.click()
