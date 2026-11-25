@@ -129,6 +129,31 @@ async function verifyCompatibleModelEdit(page, origin) {
   }
 }
 
+async function verifyAntigravityEdit(page, origin) {
+  await page.goto(origin + '/dashboard/providers/antigravity')
+  const pencil = page.getByTestId('registered-model-edit').first()
+  await pencil.click()
+  const field = page.locator('#add-custom-model-id')
+  const model = await field.inputValue()
+  const max = page.locator('#add-custom-model-out')
+  const caps = async () => (await (await page.request.get(origin + '/api/models/caps?provider=ag')).json()).caps[model]
+  const before = await caps()
+  if (!model || await field.isEditable() || Number(await max.inputValue()) !== before.maxOutput) throw new Error('Incorrect catalog edit defaults')
+  const vision = page.getByRole('switch', { name: 'Thị giác', exact: true })
+  await vision.click()
+  await max.fill('511')
+  const write = page.waitForResponse(r => r.url().includes('/api/models/antigravity-edit?') && r.request().method() === 'PUT')
+  await page.getByRole('button', { name: 'Lưu', exact: true }).click()
+  if (!(await write).ok()) throw new Error('Antigravity catalog edit rejected')
+  const saved = await caps()
+  if (saved.maxOutput !== 511 || saved.vision === before.vision) throw new Error('Antigravity edit not effective')
+  await page.reload()
+  await pencil.click()
+  if (await field.inputValue() !== model || Number(await max.inputValue()) !== 511 || await vision.isChecked() !== saved.vision) throw new Error('Antigravity edit lost after reload')
+  const { models } = await (await page.request.get(origin + '/api/models/custom')).json()
+  if (models.some(m => ['ag', 'antigravity'].includes(m.providerAlias) && m.id === model)) throw new Error('Editing duplicated a registry model')
+}
+
 async function run(binary, locale, port) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), '9router-vi-smoke-'))
   const homeDir = path.join(dataDir, 'home')
@@ -228,6 +253,7 @@ async function run(binary, locale, port) {
         if (locale === 'vi') {
           await verifyReleaseUi(page, origin)
           await verifyCompatibleModelEdit(page, origin)
+          await verifyAntigravityEdit(page, origin)
         }
         // Seed three gateway combos, select only two, and exercise the real
         // dashboard -> HTTP handler -> JSONC writer path without any LLM call.

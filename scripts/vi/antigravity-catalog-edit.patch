@@ -1,0 +1,266 @@
+diff --git a/internal/app/database.go b/internal/app/database.go
+index 938a267..74fb4a1 100644
+--- a/internal/app/database.go
++++ b/internal/app/database.go
+@@ -11,6 +11,7 @@ import (
+ 	"9router/proxy/internal/config"
+ 	"9router/proxy/internal/db"
+ 	"9router/proxy/internal/log"
++	"9router/proxy/internal/providers"
+ 	"9router/proxy/internal/translator"
+ 	"9router/proxy/internal/vault"
+ )
+@@ -88,6 +89,11 @@ func ProvideDatabase(lc fx.Lifecycle, cfg *config.Config) (*sql.DB, error) {
+ func ProvideRepo(conn *sql.DB) *db.Repo {
+ 	repo := db.NewRepo(conn)
+ 	repo.SetVault(vault.NewFromEnv())
++	if rows, err := repo.GetKVScope(providers.AntigravityEditScope); err == nil {
++		providers.RestoreAntigravityEdits(rows)
++	} else {
++		log.Warn("db", "could not load Antigravity catalog edits", "error", err)
++	}
+ 	// G26: hydrate thought signatures from SQLite so a signature written before
+ 	// a restart is still replayable on the next tool turn. Fail-open — a broken
+ 	// database only leaves the store process-local, exactly as it was before.
+diff --git a/internal/handlers/dashboard/antigravity_edits.go b/internal/handlers/dashboard/antigravity_edits.go
+new file mode 100644
+index 0000000..a502391
+--- /dev/null
++++ b/internal/handlers/dashboard/antigravity_edits.go
+@@ -0,0 +1,37 @@
++package dashboard
++
++import (
++	json "encoding/json/v2"
++	"io"
++	"net/http"
++	"sync"
++
++	"9router/proxy/internal/handlerutil"
++	"9router/proxy/internal/providers"
++)
++
++// Keep the durable write and its publication ordered across concurrent saves.
++var antigravitySaveMu sync.Mutex
++
++func (h *DashboardHandler) HandleSaveAntigravityEdit(w http.ResponseWriter, r *http.Request) {
++	id := r.URL.Query().Get("model")
++	var edit *providers.AntigravityEdit
++	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
++	if err != nil || json.Unmarshal(b, &edit, json.RejectUnknownMembers(true)) != nil || edit == nil || !edit.Valid(id) {
++		handlerutil.WriteJSONError(w, http.StatusBadRequest, "invalid catalog model or limits")
++		return
++	}
++	value, err := json.Marshal(edit)
++	if err != nil {
++		handlerutil.WriteJSONError(w, http.StatusInternalServerError, "could not encode edit")
++		return
++	}
++	antigravitySaveMu.Lock()
++	defer antigravitySaveMu.Unlock()
++	if err := h.Repo.SetKV(providers.AntigravityEditScope, id, string(value)); err != nil {
++		handlerutil.WriteJSONError(w, http.StatusInternalServerError, "could not save edit")
++		return
++	}
++	providers.SetAntigravityEdit(id, *edit)
++	handlerutil.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
++}
+diff --git a/internal/handlers/dashboard/routes.go b/internal/handlers/dashboard/routes.go
+index c57a232..8cc5862 100644
+--- a/internal/handlers/dashboard/routes.go
++++ b/internal/handlers/dashboard/routes.go
+@@ -232,6 +232,7 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
+ 		// Models
+ 		r.Get("/models/custom", h.HandleGetCustomModels)
+ 		r.Get("/models/caps", h.HandleGetModelCaps)
++		r.Put("/models/antigravity-edit", h.HandleSaveAntigravityEdit)
+ 		r.Post("/models/custom", h.HandleSaveCustomModel)
+ 		r.Delete("/models/custom/{key}", h.HandleDeleteCustomModel)
+ 		r.Delete("/models/custom/*", h.HandleDeleteCustomModel)
+diff --git a/internal/handlers/router.go b/internal/handlers/router.go
+index 0e5c779..d33bb64 100644
+--- a/internal/handlers/router.go
++++ b/internal/handlers/router.go
+@@ -456,6 +456,7 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler)
+ 	r.Post("/api/vault/rotate", dashH.HandleRotateVault)
+ 	r.Get("/api/models/custom", dashH.HandleGetCustomModels)
+ 	r.Get("/api/models/caps", dashH.HandleGetModelCaps)
++	r.Put("/api/models/antigravity-edit", dashH.HandleSaveAntigravityEdit)
+ 	r.Post("/api/models/custom", dashH.HandleSaveCustomModel)
+ 	r.Delete("/api/models/custom/{key}", dashH.HandleDeleteCustomModel)
+ 	r.Get("/api/models/disabled", dashH.HandleGetDisabledModels)
+diff --git a/internal/providers/antigravity_edits.go b/internal/providers/antigravity_edits.go
+new file mode 100644
+index 0000000..0a2359e
+--- /dev/null
++++ b/internal/providers/antigravity_edits.go
+@@ -0,0 +1,46 @@
++package providers
++
++import (
++	json "encoding/json/v2"
++	"slices"
++	"sync"
++)
++
++// Separate from customModels: imported rows must never shadow a registry model.
++const AntigravityEditScope = "viAntigravityCatalogEdits"
++
++type AntigravityEdit struct {
++	Vision        bool `json:"vision"`
++	Reasoning     bool `json:"reasoning"`
++	Jailbreak     bool `json:"jailbreak"`
++	ContextWindow int  `json:"contextWindow"`
++	MaxOutput     int  `json:"maxOutput"`
++}
++
++func (e AntigravityEdit) Valid(model string) bool {
++	return slices.Contains(GetProviderModels("antigravity"), model) && GetProviderModelKind("antigravity", model) == "" &&
++		e.ContextWindow >= 0 && e.MaxOutput >= 0 && (e.ContextWindow == 0 || e.MaxOutput <= e.ContextWindow)
++}
++
++var antigravityEdits sync.Map // exact catalog ID -> operator edit
++
++func RestoreAntigravityEdits(rows map[string]string) {
++	antigravityEdits.Clear()
++	for id, raw := range rows {
++		var edit AntigravityEdit
++		if json.Unmarshal([]byte(raw), &edit) == nil && edit.Valid(id) {
++			antigravityEdits.Store(id, edit)
++		}
++	}
++}
++
++func SetAntigravityEdit(id string, edit AntigravityEdit) { antigravityEdits.Store(id, edit) }
++
++func antigravityEdit(provider, model string) (AntigravityEdit, bool) {
++	if provider == "ag" || provider == "antigravity" {
++		if v, ok := antigravityEdits.Load(model); ok {
++			return v.(AntigravityEdit), true
++		}
++	}
++	return AntigravityEdit{}, false
++}
+diff --git a/internal/providers/antigravity_edits_test.go b/internal/providers/antigravity_edits_test.go
+new file mode 100644
+index 0000000..97484a4
+--- /dev/null
++++ b/internal/providers/antigravity_edits_test.go
+@@ -0,0 +1,27 @@
++package providers
++
++import (
++	"reflect"
++	"testing"
++)
++
++func TestRestoreAntigravityCatalogEdit(t *testing.T) {
++	id := "gemini-4-carbon"
++	other := GetCapabilitiesDetailForModel("codex", id)
++	original := GetCapabilitiesDetailForModel("ag", id)
++	t.Cleanup(func() { RestoreAntigravityEdits(nil) })
++	RestoreAntigravityEdits(map[string]string{id: `{"vision":false,"reasoning":false,"contextWindow":64000,"maxOutput":512}`})
++	for _, alias := range []string{"ag", "antigravity"} {
++		got := GetCapabilitiesDetailForModel(alias, id)
++		if got.ContextWindow != 64000 || got.MaxOutput != 512 || got.Vision || got.Reasoning || len(GetThinkingLevels(alias, id)) != 0 {
++			t.Errorf("edit not effective for %s: %+v", alias, got)
++		}
++	}
++	if !reflect.DeepEqual(GetCapabilitiesDetailForModel("codex", id), other) {
++		t.Error("Antigravity edit crossed provider boundary")
++	}
++	RestoreAntigravityEdits(nil)
++	if !reflect.DeepEqual(GetCapabilitiesDetailForModel("ag", id), original) {
++		t.Error("editing altered the cached catalog defaults")
++	}
++}
+diff --git a/internal/providers/capabilities.go b/internal/providers/capabilities.go
+index ae1bbf5..4bed427 100644
+--- a/internal/providers/capabilities.go
++++ b/internal/providers/capabilities.go
+@@ -1489,6 +1489,20 @@ func lookupModelTokenLimits(model string) [2]int {
+ 
+ // GetCapabilitiesForModel resolves capabilities using the fallback chain.
+ func GetCapabilitiesForModel(provider, model string) Capabilities {
++	caps := baseCapabilitiesForModel(provider, model)
++	if edit, ok := antigravityEdit(provider, model); ok {
++		caps.Vision, caps.Reasoning, caps.Jailbreak = edit.Vision, edit.Reasoning, edit.Jailbreak
++		if edit.ContextWindow > 0 {
++			caps.ContextWindow = edit.ContextWindow
++		}
++		if edit.MaxOutput > 0 {
++			caps.MaxOutput = edit.MaxOutput
++		}
++	}
++	return caps
++}
++
++func baseCapabilitiesForModel(provider, model string) Capabilities {
+ 	if model == "" {
+ 		return DefaultCapabilities
+ 	}
+@@ -1862,6 +1876,9 @@ func GetCapabilitiesDetailForModel(provider, model string) CapabilitiesDetail {
+ 		}
+ 	}
+ 
++	if edit, ok := antigravityEdit(provider, model); ok {
++		fill(edit.ContextWindow, edit.MaxOutput)
++	}
+ 	if custom, ok := lookupCustomModelCaps(provider, model); ok {
+ 		fill(custom.ContextWindow, custom.MaxOutput)
+ 	}
+diff --git a/web/src/api/client.ts b/web/src/api/client.ts
+index 81f7fbb..4763070 100644
+--- a/web/src/api/client.ts
++++ b/web/src/api/client.ts
+@@ -1973,6 +1973,10 @@ export const api = {
+       `/api/models/caps?provider=${encodeURIComponent(provider)}`
+     ),
+   getDisabledModels: () => request<Record<string, unknown>>('/api/models/disabled'),
++  saveAntigravityEdit: (model: string, edit: Pick<ModelCaps, 'vision' | 'reasoning' | 'jailbreak' | 'contextWindow' | 'maxOutput'>) =>
++    request<{ ok: boolean }>(`/api/models/antigravity-edit?model=${encodeURIComponent(model)}`, {
++      method: 'PUT', body: JSON.stringify(edit),
++    }),
+   saveCustomModel: (key: string, value: unknown) =>
+     request<{ success: boolean }>('/api/models/custom', {
+       method: 'POST',
+diff --git a/web/src/components/connections/ProviderDetailView.svelte b/web/src/components/connections/ProviderDetailView.svelte
+index acd6dd3..01a3acb 100644
+--- a/web/src/components/connections/ProviderDetailView.svelte
++++ b/web/src/components/connections/ProviderDetailView.svelte
+@@ -2617,7 +2617,12 @@
+     const alias = storageAlias
+     const stored = editingModel
+     try {
+-      if (stored) {
++      if (stored && pid === 'antigravity' && builtInModels.some((m) => m.id === stored.id)) {
++        await api.saveAntigravityEdit(stored.id, {
++          vision: !!caps?.vision, reasoning: !!caps?.reasoning, jailbreak: !!caps?.jailbreak,
++          contextWindow: limits?.contextWindow ?? 0, maxOutput: limits?.maxOutput ?? 0,
++        })
++      } else if (stored) {
+         await api.saveCustomModel(
+           customModelKeyFor(stored.providerAlias || alias, stored.id, stored.type || 'llm'),
+           buildEditedRow(stored, {
+@@ -5126,11 +5131,19 @@
+               </span>
+             </div>
+ 
+-            {#if model.isCustom}
++            {#if model.isCustom || providerId === 'antigravity'}
+               <button
+                 type="button"
++                disabled={!model.isCustom && !modelCaps[model.id]}
++                data-testid="registered-model-edit"
++                aria-label="Edit model"
+                 onclick={() => {
+-                  editingModel = providerCustomModels.find((c) => c.id === model.id) ?? null
++                  const resolved = modelCaps[model.id]
++                  editingModel = model.isCustom ? providerCustomModels.find((c) => c.id === model.id) ?? null : {
++                    id: model.id, type: 'llm', providerAlias: storageAlias,
++                    caps: { vision: resolved.vision, reasoning: resolved.reasoning, jailbreak: resolved.jailbreak },
++                    contextWindow: resolved.contextWindow, maxOutput: resolved.maxOutput,
++                  }
+                   showAddCustomModelModal = !!editingModel
+                 }}
+                 class="shrink-0 rounded p-0.5 text-text-muted hover:bg-sidebar hover:text-primary cursor-pointer"
