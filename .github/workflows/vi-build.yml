@@ -156,4 +156,12 @@ jobs:
         working-directory: vi-source
         run: |
           TAG="$(python3 -c 'import json; print(json.load(open("vi-build.json"))["release_tag"])')"
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "9router-go $(cat VERSION) · Tiếng Việt" --notes-file vi-notes.md 9router-go-linux-amd64 SHA256SUMS.txt vi-build.json
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "9router-go $(cat VERSION) · Tiếng Việt" --notes-file vi-notes.md
+          for asset in 9router-go-linux-amd64 SHA256SUMS.txt vi-build.json; do
+            for attempt in 1 2 3; do
+              if gh release upload "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --clobber; then break; fi
+              test "$attempt" -lt 3
+              sleep 5
+            done
+          done
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
