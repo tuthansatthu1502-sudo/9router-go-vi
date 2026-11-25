@@ -32,7 +32,7 @@ for c in chunks[1:]:
 Path(dst).write_text(''.join(out))
 PY
 apply_ui() {
-  git -C "$source_root" apply "$@" "$filter_patch"
+  git -C "$source_root/.." apply --unsafe-paths --directory="$source_root" "$@" "$filter_patch"
 }
 before_hash="$(sha256sum "$source_root/web/src/components/connections/ProviderDetailView.svelte" | awk '{print $1}')"
 apply_ui -R --check
