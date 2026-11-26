@@ -1,0 +1,110 @@
+diff --git a/internal/providers/capsoverride.go b/internal/providers/capsoverride.go
+--- a/internal/providers/capsoverride.go
++++ b/internal/providers/capsoverride.go
+@@ -201,6 +201,7 @@ var (
+ 	modelCapsOverrideSnap atomic.Pointer[modelCapsOverrideSnapshot]
+ 	modelCapsOverrideMu   sync.Mutex
+ 	modelCapsOverrideLoad func() (map[string]string, error)
++	modelCapsOverrideGeneration uint64
+ 	modelCapsOverrideBusy atomic.Bool
+ )
+ 
+@@ -210,7 +211,8 @@ func InstallModelCapsOverrideLoader(load func() (map[string]string, error)) {
+ 	modelCapsOverrideMu.Lock()
+ 	modelCapsOverrideLoad = load
++	modelCapsOverrideGeneration++
++	modelCapsOverrideSnap.Store(nil)
+ 	modelCapsOverrideMu.Unlock()
+-	modelCapsOverrideSnap.Store(nil)
+ 	ReloadModelCapsOverrides()
+ 	// The resolved block is cached keyed by provider+model, so a newly loaded
+ 	// override would otherwise stay invisible until an unrelated invalidation.
+@@ -223,5 +225,6 @@ func ReloadModelCapsOverrides() {
+ 	modelCapsOverrideMu.Lock()
+ 	load := modelCapsOverrideLoad
++	generation := modelCapsOverrideGeneration
+ 	modelCapsOverrideMu.Unlock()
+ 	if load == nil {
+ 		return
+@@ -245,13 +248,21 @@ func ReloadModelCapsOverrides() {
+ 		}
+ 		idx[capsOverrideIndexKey(provider, model)] = override
+ 	}
+-	modelCapsOverrideSnap.Store(&modelCapsOverrideSnapshot{at: time.Now(), idx: idx})
++	// An earlier database read must not resurrect fields cleared by a later edit.
++	modelCapsOverrideMu.Lock()
++	if generation == modelCapsOverrideGeneration {
++		modelCapsOverrideSnap.Store(&modelCapsOverrideSnapshot{at: time.Now(), idx: idx})
++	}
++	modelCapsOverrideMu.Unlock()
+ }
+ 
+ // InvalidateModelCapsOverrideCache makes the next lookup reload. Called after
+ // every write so an edit takes effect on the next request.
+ func InvalidateModelCapsOverrideCache() {
++	modelCapsOverrideMu.Lock()
++	modelCapsOverrideGeneration++
+ 	modelCapsOverrideSnap.Store(nil)
++	modelCapsOverrideMu.Unlock()
+ 	InvalidateCapabilitiesCache()
+ 	go ReloadModelCapsOverrides()
+ }
+diff --git a/internal/providers/capsoverride_reload_test.go b/internal/providers/capsoverride_reload_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/providers/capsoverride_reload_test.go
+@@ -0,0 +1,54 @@
++package providers
++
++import (
++	"sync"
++	"sync/atomic"
++	"testing"
++)
++
++func TestModelCapsOverrideIgnoresSupersededReload(t *testing.T) {
++	for _, action := range []string{"replace-loader", "invalidate"} {
++		t.Run(action, func(t *testing.T) {
++			InstallModelCapsOverrideLoader(nil)
++			t.Cleanup(func() { InstallModelCapsOverrideLoader(nil) })
++			var mu sync.Mutex
++			var calls atomic.Int32
++			rows := map[string]string{"openai|gpt-4o": `{"vision":true,"contextWindow":32000}`}
++			started, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
++			InstallModelCapsOverrideLoader(func() (map[string]string, error) {
++				mu.Lock()
++				copyRows := make(map[string]string, len(rows))
++				for k, v := range rows {
++					copyRows[k] = v
++				}
++				mu.Unlock()
++				if calls.Add(1) == 2 {
++					close(started)
++					<-release
++				}
++				return copyRows, nil
++			})
++			go func() {
++				ReloadModelCapsOverrides()
++				close(done)
++			}()
++			<-started
++			if action == "replace-loader" {
++				InstallModelCapsOverrideLoader(nil)
++			} else {
++				mu.Lock()
++				rows = nil
++				mu.Unlock()
++				InvalidateModelCapsOverrideCache()
++				ReloadModelCapsOverrides()
++			}
++			close(release)
++			<-done
++			for _, provider := range []string{"openai", "oa"} {
++				if got := LookupModelCapsOverride(provider, "gpt-4o"); got != nil {
++					t.Fatalf("superseded reload restored a cleared override for %s: %+v", provider, got)
++				}
++			}
++		})
++	}
++}

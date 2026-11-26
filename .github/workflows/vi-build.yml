@@ -112,6 +112,7 @@ jobs:
         if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
         run: |
+          go test -count=25 -run '^(TestSparseEditorWinsOverLegacyCatalogEdits|TestModelCapsOverrideIgnoresSupersededReload)$' ./internal/providers
           go test -timeout 12m ./...
           go test -timeout 8m -tags=integration ./internal/integration/...
       - name: Install browser and run real-binary smoke tests
