@@ -205,7 +205,8 @@ async function verifyStableReleaseUi(page, origin) {
     throw new Error('Auto fields must be omitted from the capability override')
   }
   await dialog.getByText('Đã lưu.', { exact: true }).waitFor()
-  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).filter({ hasText: 'Đóng' }).click()
+  await dialog.waitFor({ state: 'hidden' })
 }
 
 async function run(binary, locale, port) {
