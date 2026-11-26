@@ -1512,9 +1512,9 @@ index 01a3acb..6e7f948 100644
                  <span class="material-symbols-outlined text-sm">edit</span>
                </button>
 -            {/if}
-             <!-- Disable button -->
-             <button
-               type="button"
+             <!-- Capability editor: works on registry models too, which have no
+                  custom row. Pinning a field here outranks every detection
+                  level, so it is the way to correct a model the tables get
 @@ -5183,6 +5201,7 @@
          type="button"
          onclick={() => {
