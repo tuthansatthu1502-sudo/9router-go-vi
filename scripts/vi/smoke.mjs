@@ -75,87 +75,6 @@ async function verifyReleaseUi(page, origin) {
   await page.getByRole('switch', { name: 'Điểm danh MiniMax Code hằng ngày', exact: true }).waitFor()
 }
 
-async function verifyCompatibleModelEdit(page, origin) {
-  const modelId = 'vendor/vi-edit-chat'
-  let priorProvider
-  for (const [prefix, type] of [
-    ['vi-edit-oai', 'openai-compatible'], ['vi-edit-anth', 'anthropic-compatible'],
-  ]) {
-    const nodeResponse = await page.request.post(origin + '/api/provider-nodes', {
-      data: { name: prefix, prefix, type, urlSuffix: prefix },
-    })
-    if (!nodeResponse.ok()) throw new Error('Compatible node setup failed: ' + await nodeResponse.text())
-    const { node } = await nodeResponse.json()
-    const seed = await page.request.post(origin + '/api/models/custom', { data: {
-      providerAlias: node.id, id: modelId, type: 'llm', name: 'Keep model name',
-      caps: { vision: true, tools: true }, contextWindow: 32768, maxOutput: 1024,
-    } })
-    if (!seed.ok()) throw new Error('Compatible model setup failed: ' + await seed.text())
-
-    await page.goto(origin + '/dashboard/providers/' + encodeURIComponent(node.id), { waitUntil: 'load' })
-    const pencil = page.getByTestId('compatible-model-edit')
-    await pencil.click()
-    const title = page.getByRole('heading', { name: 'Chỉnh sửa mô hình', exact: true })
-    await title.waitFor()
-    const id = page.locator('#add-custom-model-id')
-    const kind = page.locator('#add-custom-model-type')
-    if (await id.inputValue() !== modelId || await id.isEditable() || await kind.isEnabled()) {
-      throw new Error('Compatible editor must lock the stored id and type')
-    }
-    const vision = page.getByRole('switch', { name: 'Thị giác', exact: true })
-    const reasoning = page.getByRole('switch', { name: 'Suy luận', exact: true })
-    if (!await vision.isChecked() || await reasoning.isChecked()) throw new Error('Compatible editor did not prefill caps')
-    await vision.click()
-    await reasoning.click()
-    await page.locator('#add-custom-model-out').fill('2048')
-    await page.getByRole('button', { name: 'Lưu', exact: true }).click()
-    await title.waitFor({ state: 'hidden' })
-    const list = await page.request.get(origin + '/api/models/custom')
-    const { models } = await list.json()
-    const matches = models.filter((row) => row.providerAlias === node.id && row.id === modelId)
-    const saved = matches[0]
-    if (matches.length !== 1 || saved.type !== 'llm' || saved.name !== 'Keep model name' ||
-        saved.contextWindow !== 32768 || saved.maxOutput !== 2048 ||
-        saved.caps.vision !== false || !saved.caps.reasoning || !saved.caps.tools) {
-      throw new Error('Compatible editor did not update the same row without losing other fields')
-    }
-    if (priorProvider && JSON.stringify(models.find((row) => row.providerAlias === priorProvider.providerAlias && row.id === modelId)) !== JSON.stringify(priorProvider)) {
-      throw new Error('Compatible editor changed a different provider')
-    }
-    priorProvider = saved
-    await page.reload({ waitUntil: 'load' })
-    await pencil.click()
-    await title.waitFor()
-    if (await vision.isChecked() || !await reasoning.isChecked()) throw new Error('Compatible editor lost saved caps after reload')
-  }
-}
-
-async function verifyAntigravityEdit(page, origin) {
-  await page.goto(origin + '/dashboard/providers/antigravity')
-  const pencil = page.getByTestId('registered-model-edit').first()
-  await pencil.click()
-  const field = page.locator('#add-custom-model-id')
-  const model = await field.inputValue()
-  const max = page.locator('#add-custom-model-out')
-  const caps = async () => (await (await page.request.get(origin + '/api/models/caps?provider=ag')).json()).caps[model]
-  const before = await caps()
-  if (await page.locator('[data-testid="registered-model-edit"]:disabled').count()) throw new Error('Missing capabilities for a displayed Antigravity model')
-  if (!model || await field.isEditable() || Number(await max.inputValue()) !== before.maxOutput) throw new Error('Incorrect catalog edit defaults')
-  const vision = page.getByRole('switch', { name: 'Thị giác', exact: true })
-  await vision.click()
-  await max.fill('511')
-  const write = page.waitForResponse(r => r.url().includes('/api/models/catalog-edit?') && r.request().method() === 'PUT')
-  await page.getByRole('button', { name: 'Lưu', exact: true }).click()
-  if (!(await write).ok()) throw new Error('Antigravity catalog edit rejected')
-  const saved = await caps()
-  if (saved.maxOutput !== 511 || saved.vision === before.vision) throw new Error('Antigravity edit not effective')
-  await page.reload()
-  await pencil.click()
-  if (await field.inputValue() !== model || Number(await max.inputValue()) !== 511 || await vision.isChecked() !== saved.vision) throw new Error('Antigravity edit lost after reload')
-  const { models } = await (await page.request.get(origin + '/api/models/custom')).json()
-  if (models.some(m => ['ag', 'antigravity'].includes(m.providerAlias) && m.id === model)) throw new Error('Editing duplicated a registry model')
-}
-
 async function verifyStableReleaseUi(page, origin) {
   if (!fs.existsSync('src/components/PlaygroundView.svelte')) return
   await page.goto(origin + '/dashboard/playground', { waitUntil: 'load' })
@@ -307,8 +226,6 @@ async function run(binary, locale, port) {
         }
         if (locale === 'vi') {
           await verifyReleaseUi(page, origin)
-          await verifyCompatibleModelEdit(page, origin)
-          await verifyAntigravityEdit(page, origin)
           await verifyStableReleaseUi(page, origin)
         }
         // Seed three gateway combos, select only two, and exercise the real

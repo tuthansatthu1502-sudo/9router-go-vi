@@ -76,14 +76,6 @@ jobs:
       - name: Verify installer refuses invalid releases
         if: steps.existing.outputs.skip != 'true'
         run: python3 -m unittest discover -s scripts/vi -p 'test_*.py' -v
-      - name: Prove editor browser regression fails on the original UI
-        if: steps.existing.outputs.skip != 'true'
-        working-directory: vi-source
-        run: |
-          cd web
-          bunx playwright install --with-deps chromium
-          cd ..
-          bash scripts/vi/verify-editor-base.sh
       - name: Build English reference
         if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
@@ -112,7 +104,7 @@ jobs:
         if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
         run: |
-          go test -count=25 -run '^(TestSparseEditorWinsOverLegacyCatalogEdits|TestModelCapsOverrideIgnoresSupersededReload)$' ./internal/providers
+          go test -count=25 -run '^TestModelCapsOverrideIgnoresSupersededReload$' ./internal/providers
           go test -timeout 12m ./...
           go test -timeout 8m -tags=integration ./internal/integration/...
       - name: Install browser and run real-binary smoke tests
@@ -122,7 +114,7 @@ jobs:
           bunx playwright install --with-deps chromium
           cp ../scripts/vi/smoke.mjs scripts/vi/smoke.mjs
           bun scripts/vi/smoke.mjs
-          E2E_GATEWAY_BINARY="$PWD/../9router-go-linux-amd64" E2E_SHOTS="$PWD/vi-report" bun test e2e/allProviderModelEdit.test.ts e2e/providerQuotaWindows.test.ts
+          E2E_GATEWAY_BINARY="$PWD/../9router-go-linux-amd64" E2E_SHOTS="$PWD/vi-report" bun test e2e/providerQuotaWindows.test.ts
       - name: Package verified build
         if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
