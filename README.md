@@ -2,412 +2,244 @@
 
 ![9router-go](docs/logo.svg)
 
-# 9router-go
+# 9router-go-vi
 
-### FREE AI Router & Token Saver with Single Binary
+### AI Gateway & Bộ tiết kiệm Token đa nhà cung cấp — Bản Việt hóa & Mở rộng (Single Binary)
 
-**Never stop coding. Save 20-40% tokens with RTK + auto-fallback to FREE & cheap AI models.**
+**Không gián đoạn khi lập trình. Tiết kiệm 20–40% token với RTK Token Saver + tự động dự phòng sang các model miễn phí & chi phí thấp.**
 
-**Connect Claude Code, Cursor, Antigravity, Codex, Gemini, OpenCode, Cline, OpenClaw... to 40+ AI providers & 100+ models — no Node.js needed at runtime.**
+**Kết nối Claude Code, Cursor, Antigravity, Codex, Gemini, OpenCode, Cline, OpenClaw... tới hơn 40 nhà cung cấp AI & 100+ model — không cần cài Node.js khi chạy.**
 
-[![CI](https://github.com/luqman-v1/9router-go/actions/workflows/ci.yml/badge.svg)](https://github.com/luqman-v1/9router-go/actions/workflows/ci.yml)
-[![Release](https://github.com/luqman-v1/9router-go/actions/workflows/release.yml/badge.svg)](https://github.com/luqman-v1/9router-go/actions/workflows/release.yml)
-[![GitHub release](https://img.shields.io/github/v/release/luqman-v1/9router-go)](https://github.com/luqman-v1/9router-go/releases/latest)
-[![License](https://img.shields.io/github/license/luqman-v1/9router-go)](https://github.com/luqman-v1/9router-go/blob/main/LICENSE)
-[![GitHub All Releases](https://img.shields.io/github/downloads/luqman-v1/9router-go/total.svg)](https://github.com/luqman-v1/9router-go/releases)
-[![Telegram](https://img.shields.io/badge/Telegram-Join%20Group-26A5E1?logo=telegram&logoColor=white)](https://luqman-v1.github.io/9router-go/tg)
+> **Nguồn gốc (Fork):** Dự án này được **fork từ [luqman-v1/9router-go](https://github.com/luqman-v1/9router-go)** (bản viết lại bằng Go tương thích với [decolua/9router](https://github.com/decolua/9router)), bổ sung lớp giao diện tiếng Việt biên dịch tĩnh và các tính năng mở rộng thực dụng.
 
-[🚀 Quick Start](#-quick-start) • [💡 Features](#-key-features) • [⚙️ Setup](#-setup-guide) • [🔄 Share DB with 9Router](#-sharing-a-database-with-9router) • [🌐 Upstream](https://github.com/decolua/9router)
+[✨ Tính năng đặc biệt](#-tính-năng-đặc-biệt-trong-bản-việt-hóa) • [💡 Tính năng lõi](#-tính-năng-lõi) • [⚡ Bắt đầu nhanh](#-bắt-đầu-nhanh) • [🔄 Dùng chung DB với 9Router](#-dùng-chung-cơ-sở-dữ-liệu-với-9router) • [⚙️ Cài đặt](#-hướng-dẫn-cài-đặt--cấu-hình) • [🇻🇳 Quy trình Việt hóa](README-VI.md)
 
 </div>
 
 ---
 
-## 🤔 Why 9router-go?
+## ✨ Tính năng đặc biệt trong bản Việt hóa
 
-Same idea as [9Router](https://github.com/decolua/9router), minus the Node.js runtime: **one Go binary** serves the proxy APIs + an embedded Svelte dashboard.
+Ngoài toàn bộ tính năng gốc từ **luqman-v1/9router-go**, `9router-go-vi` được bổ sung và duy trì các cải tiến riêng sau:
 
-**Stop wasting money, tokens and hitting limits:**
-
-- ❌ Subscription quota expires unused every month
-- ❌ Rate limits stop you mid-coding
-- ❌ Tool outputs (git diff, grep, ls...) burn tokens fast
-- ❌ Manual switching between providers
-
-**9router-go solves this:**
-
-- ✅ **RTK Token Saver** — auto-compress tool_result content, save 20-40% tokens
-- ✅ **Auto fallback** — Subscription → Cheap → Free, zero downtime
-- ✅ **Extended combo routing** — per-combo strategy: fallback, round-robin, sticky, capacity, or fusion
-- ✅ **Multi-account** — round-robin between accounts per provider
-- ✅ **Proxy per API key** — bind a proxy pool to each provider API key (connection), one-by-one or via **Apply Proxy** across many at once
-- ✅ **Custom headers** — add your own request headers to custom compatible providers
-- ✅ **Unified custom provider add** — one shared dialog adds OpenAI-/Anthropic-compatible endpoints
-- ✅ **Custom usage ranges** — analyze any window (`14d`, `12h`), not just fixed presets
-- ✅ **Extended logging** — live console log with level filters & search, plus per-request payload inspector
-- ✅ **Single binary** — Go + embedded dashboard, works with Claude Code, Codex, Cursor, Cline, any CLI tool
+- 🇻🇳 **Giao diện tiếng Việt hoàn chỉnh (`build-time`):** Toàn bộ dashboard Svelte 5 (nhãn điều hướng, mô tả khả năng model, gợi ý cấu hình, thông báo thao tác và định dạng ngày giờ) được dịch và rà soát theo ngữ cảnh ngay lúc biên dịch; giữ nguyên tên thương hiệu, mã provider/model, payload API, câu lệnh và dữ liệu người dùng.
+- 🧩 **Chọn nhiều model & đồng bộ trực tiếp cho OpenCode:** Trong **CLI Tools → OpenCode**, hỗ trợ chọn hàng loạt model bật/tắt cùng model mặc định/explorer riêng, sau đó ghi thẳng vào cấu hình OpenCode (`opencode.json` / `opencode.jsonc`) bằng bộ chèn JSONC nguyên bản (bảo toàn comment, API key, giới hạn context/output và các model sẵn có ngoài danh sách chọn).
+- 🎨 **Khôi phục model ảnh Codex 2.6:** Bổ sung **GPT Image 2.6 Flare** và **GPT Image 2.6 Sunburst** vào mục *Text to Image → OpenAI Codex* (`codex`/`cx`) với đầy đủ tham số và khả năng tương thích.
+- 📊 **Cửa sổ quota cho Synthetic & DeepRelay:** Hỗ trợ hiển thị hạn mức tìm kiếm theo giờ / pool tuần cho **Synthetic** và mức chi theo giờ / lịch sử chi tiêu USD cho **DeepRelay**.
+- 🛠️ **Sửa kiểm tra kết nối model chat tùy chỉnh (`llm`) & chống ghi đè cache:** Hỗ trợ loại `llm` qua `/v1/chat/completions` khi bấm Kiểm tra (`Test`) trong hộp thoại *Thêm mô hình tùy chỉnh*; đồng thời chặn lượt tải cache cũ ghi đè sau khi đặt các trường về **Tự động** trong hộp thoại *Khả năng của mô hình*.
+- 🔒 **Build, kiểm thử E2E & cài đặt an toàn:** Tắt kênh tự cập nhật gốc để tránh bị thay thế bằng binary tiếng Anh; mọi bản phát hành đều phải vượt qua kiểm tra độ phủ dịch, frontend, Go, integration và trình duyệt Chromium trên binary thật qua GitHub Actions, đi kèm installer kiểm tra `SHA-256` và tự sao lưu binary + `data.sqlite` trước khi nâng cấp.
 
 ---
 
-## 🔄 How It Works
+## 🤔 Vì sao dùng 9router-go?
+
+Cùng triết lý với [9Router](https://github.com/decolua/9router) nhưng viết bằng **một file nhị phân Go duy nhất** không cần Node.js runtime, phục vụ cả API proxy lẫn dashboard Svelte nhúng sẵn.
+
+**Giải quyết triệt để các điểm nghẽn khi dùng AI code hàng ngày:**
+
+- ❌ Hạn mức gói thuê bao hết hạn lãng phí mỗi tháng
+- ❌ Đụng rate limit giữa chừng khi đang làm việc
+- ❌ Kết quả công cụ (`git diff`, `grep`, `ls`...) ngốn token quá nhanh
+- ❌ Phải đổi thủ công giữa các nhà cung cấp khi nghẽn hoặc hết quota
+
+**Cách `9router-go` xử lý:**
+
+- ✅ **RTK Token Saver** — tự động nén nội dung `tool_result`, giảm 20–40% lượng token đầu vào
+- ✅ **Auto Fallback** — tự chuyển tầng Subscription → Chi phí thấp → Miễn phí, không gián đoạn
+- ✅ **Combo Routing mở rộng** — hỗ trợ chiến lược theo từng combo: `fallback`, `round-robin`, `sticky`, `capacity` hoặc `fusion`
+- ✅ **Đa tài khoản (Multi-account)** — xoay vòng nhiều kết nối trong cùng một nhà cung cấp
+- ✅ **Proxy theo từng API key** — gán pool proxy cho từng kết nối riêng lẻ hoặc áp dụng hàng loạt (**Apply Proxy**)
+- ✅ **Custom Headers** — thêm HTTP header tùy chỉnh cho nhà cung cấp tương thích (compatible provider)
+- ✅ **Thêm provider tùy chỉnh hợp nhất** — một hộp thoại chung cho cả endpoint chuẩn OpenAI và Anthropic
+- ✅ **Thống kê sử dụng tùy biến** — phân tích theo mọi khung thời gian (`14d`, `12h`...) thay vì chỉ các mốc cố định
+- ✅ **Nhật ký mở rộng** — console log trực tiếp hỗ trợ lọc cấp độ, tìm kiếm và soi payload từng request
+- ✅ **Một binary duy nhất** — Go + dashboard nhúng sẵn, tương thích Claude Code, OpenCode, Codex, Cursor, Cline và mọi công cụ CLI
+
+---
+
+## 🔄 Cơ chế hoạt động
 
 ```text
 ┌─────────────┐
-│  Your CLI   │  (Claude Code, Codex, OpenClaw, Cursor, Cline...)
-│   Tool      │
+│  Công cụ    │  (Claude Code, OpenCode, Codex, OpenClaw, Cursor, Cline...)
+│  CLI / IDE  │
 └──────┬──────┘
-       │ http://localhost:20130/v1
+       │ http://localhost:20128/v1 (hoặc :20130/v1)
        ↓
-┌─────────────────────────────────────────────┐
-│         9router-go (Smart Router)           │
-│  • RTK Token Saver (cut tool_result tokens) │
-│  • Format translation (OpenAI ↔ Claude)     │
-│  • Quota tracking                           │
-│  • Auto token refresh                       │
-└──────┬──────────────────────────────────────┘
+┌───────────────────────────────────────────────────┐
+│            9router-go-vi (Smart Router)           │
+│  • RTK Token Saver (nén bớt token tool_result)    │
+│  • Chuyển đổi giao thức (OpenAI ↔ Claude/Gemini)  │
+│  • Theo dõi quota & tự làm mới OAuth token        │
+│  • Giao diện quản trị tiếng Việt nhúng sẵn        │
+└──────┬────────────────────────────────────────────┘
        │
-       ├─→ [Tier 1: SUBSCRIPTION] Claude Code, Codex, GitHub Copilot
-       │   ↓ quota exhausted
-       ├─→ [Tier 2: CHEAP] GLM ($0.6/1M), MiniMax ($0.2/1M)
-       │   ↓ budget limit
-       └─→ [Tier 3: FREE] Kiro, OpenCode Free, Vertex ($300 credits)
+       ├─→ [Tầng 1: SUBSCRIPTION] Claude Code, Codex, GitHub Copilot, Antigravity
+       │   ↓ khi hết quota
+       ├─→ [Tầng 2: CHI PHÍ THẤP] GLM, MiniMax, DeepSeek...
+       │   ↓ khi chạm ngưỡng ngân sách
+       └─→ [Tầng 3: MIỄN PHÍ] Kiro, OpenCode Free, Vertex...
 
-Result: Never stop coding, minimal cost + 20-40% token savings via RTK
+Kết quả: Code liên tục, tối ưu chi phí và tiết kiệm 20–40% token qua RTK
 ```
 
 ---
 
-## ⚡ Quick Start
+## 💡 Tính năng lõi
 
-**1. Install (one line):**
+- 🖥️ **Dashboard Svelte 5 gốc (tiếng Việt):** Quản lý nhà cung cấp, OAuth, combo, proxy pool, API key, thống kê sử dụng, quota, cài đặt, gói cước và tùy biến thanh bên.
+- 💱 **Hiển thị chi phí đa tiền tệ:** Hỗ trợ USD, VND/IDR/EUR và nhiều đơn vị tiền tệ khác với bảng tỷ giá chỉnh sửa được.
+- 🔌 **Đa giao thức:** OpenAI Chat Completions, Claude Messages, Gemini, Ollama-compatible, Responses API, embeddings, tạo ảnh/video/âm thanh và tìm kiếm web.
+- 🔁 **Combo thông minh:** Hỗ trợ fallback, round-robin, sticky routing, fusion và tự sắp xếp lại theo khả năng model; tùy chỉnh *Model response timeout* (giây) và thời gian tạm bỏ qua model lỗi (`firstTokenGraceMs`).
+- 👥 **Executor theo từng nhà cung cấp:** Tự làm mới OAuth và tự thử lại khi gặp HTTP 401.
+- 📡 **Theo dõi thời gian thực:** Luồng SSE cập nhật mức sử dụng, console log trực tiếp và phát hiện đứng luồng (stall detection).
+- 💾 **Lưu trữ SQLite WAL:** Bền vững dữ liệu, hỗ trợ outbound proxy, MITM, Docker và biên dịch đa nền tảng.
 
-```bash
-# macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/luqman-v1/9router-go/main/install.sh | bash
-```
+---
 
-```powershell
-# Windows (PowerShell — installer writes to %LOCALAPPDATA% + user PATH, no admin needed)
-irm https://raw.githubusercontent.com/luqman-v1/9router-go/main/install.ps1 | iex
-```
+## ⚡ Bắt đầu nhanh
 
-> **CPU without AVX?** Celeron/Pentium N-series, older Atom and some VMs max out at SSE4.2, and an x86-64 binary built for a newer microarchitecture dies with `Illegal instruction` before it starts. Use the no-AVX asset (linux/amd64) instead of the default one:
->
-> ```bash
-> curl -fsSL https://raw.githubusercontent.com/luqman-v1/9router-go/main/install-noavx.sh | bash
-> ```
->
-> It installs the same binary from the `9router-go-linux-amd64-noavx` release asset, which is built with `CGO_ENABLED=0` and `GOAMD64=v1`. `VARIANT=noavx` on `install.sh` does the same thing.
+### 1. Chạy từ bản phát hành Việt hóa (Private Releases)
 
-🎉 Then start it (defaults: port `20130`, data `~/.9router` — no flags needed):
+Repo này phát hành binary riêng tư tại mục [Releases](https://github.com/tuthansatthu1502-sudo/9router-go-vi/releases) (tải qua GitHub CLI `gh release download`, đối chiếu mã băm trong `SHA256SUMS.txt`). Quy trình build và cài đặt chi tiết xem tại [README-VI.md](README-VI.md).
+
+Sau khi có file `9router-go`, khởi chạy trực tiếp (mặc định lắng nghe cổng `20130`, dữ liệu tại `~/.9router`):
 
 ```bash
-9router-go
-# Dashboard: http://localhost:20130 (Default password: 123456)
+./9router-go
+# Dashboard: http://localhost:20130 (mật khẩu mặc định khi truy cập localhost: 123456)
 ```
-> **Already using upstream [9Router](https://github.com/decolua/9router)?** Point 9router-go at the same data dir — it opens the **same `DATA_DIR/db/data.sqlite`**. Your providers, connections, combos, API keys, and usage history carry over as-is. No import step, no migration. See [Sharing a database with 9Router](#-sharing-a-database-with-9router) for the caveats.
 
-**Keep the terminal free (background mode):**
+> **Đang dùng [9Router](https://github.com/decolua/9router) bản gốc?** Trỏ `DATA_DIR` về cùng thư mục dữ liệu cũ — `9router-go` mở trực tiếp file `DATA_DIR/db/data.sqlite` sẵn có. Toàn bộ provider, kết nối, combo, API key và lịch sử sử dụng được giữ nguyên mà không cần bước import.
+
+**Chạy nền & quản lý dịch vụ:**
 
 ```bash
-9router-go start          # same as: 9router-go --background   (or -d)
-9router-go status         # is it running? (pid, dashboard, log)
-9router-go restart        # replace the running daemon
-9router-go logs -n 100    # tail the background log
-9router-go stop           # stop it
+9router-go start          # Chạy nền (tương đương --background hoặc -d)
+9router-go status         # Xem trạng thái, PID, cổng dashboard và đường dẫn log
+9router-go restart        # Khởi động lại tiến trình chạy nền
+9router-go logs -n 100    # Xem 100 dòng log gần nhất
+9router-go stop           # Dừng tiến trình nền
 ```
 
-The detached process records itself in `DATA_DIR/run/gateway.pid` and writes its
-output to `DATA_DIR/run/gateway.log`. A second `start` while one is running
-refuses instead of fighting over the port, and a daemon killed from Task Manager
-leaves nothing behind: the stale pid file is cleaned on the next command.
-> Windows stops the process with `TerminateProcess` instead of `SIGTERM`, so
-> stopping skips the graceful drain; use the dashboard's Shutdown button or
-> `9router-go restart` when you want in-flight streams to finish first.
-
-**Start on boot (autostart):**
+**Tự khởi động cùng hệ thống:**
 
 ```bash
-9router-go service install     # systemd user unit, launchd agent, OpenRC/runit service, cron @reboot, or a Windows logon task
-9router-go service status      # which backend owns the entry, and whether it is enabled/active
-9router-go service start       # start the supervised service now (falls back to the background daemon)
-9router-go service restart     # restart it
-9router-go service stop        # stop it now but keep it enabled for boot
-9router-go service uninstall   # remove the autostart entry
+9router-go service install     # Tự nhận systemd user, launchd, OpenRC/runit, cron hoặc Windows Task
+9router-go service status
+9router-go service start
+9router-go service restart
+9router-go service stop
+9router-go service uninstall
 ```
 
-`install` picks the native backend for the host. systemd, launchd, and cron all
-install into the **user** scope and need no root; runit's `~/service` path too.
-Two exceptions: OpenRC is a system service and needs root (`service install`
-refuses without it — run with `sudo`, or pick `--backend cron`), and on Windows
-install registers a scheduled task via `schtasks`, which requires an
-Administrator console. The Windows task runs as the current user at logon, so it
-reads that user's data dir rather than `SYSTEM`'s. Force a backend with
-`--backend systemd|launchd|openrc|runit|cron`.
+### 2. Kết nối nhà cung cấp miễn phí
 
-**2. Connect a FREE provider (no signup needed):**
+Mở Dashboard → **Nhà cung cấp (Providers)** → kết nối **Kiro AI** hoặc **OpenCode Free** (không cần xác thực).
 
-Dashboard → Providers → Connect **Kiro AI** (~50 credits/month free) or **OpenCode Free** (no auth) → Done!
-
-**3. Use in your CLI tool:**
+### 3. Dùng trong công cụ CLI / IDE
 
 ```text
-Claude Code / Codex / OpenClaw / Cursor / Cline Settings:
+Cấu hình OpenCode / Claude Code / Codex / Cursor / Cline:
   Endpoint: http://localhost:20130/v1
-  API Key:  [Settings → API Keys in the dashboard]
+  API Key:  [Tạo trong Cài đặt → Khóa API trên dashboard]
   Model:    kr/claude-sonnet-4.5
 ```
 
-**That's it!** Start coding with FREE AI models.
-
-**Alternatives:**
-
-```bash
-# Docker — no build needed
-docker run -d --name 9router-go --restart unless-stopped \
-  -p 20130:20130 -v "$HOME/.9router:/data" \
-  -e PORT=20130 -e DATA_DIR=/data \
-  -e INITIAL_PASSWORD=your-secure-password \
-  luqmenul/9router-go:latest
-
-# Manual download — pick your file, no command line guesswork:
-# Windows → .exe | Mac M1+ → darwin-arm64 | Mac Intel → darwin-amd64
-# Linux VPS → linux-amd64 | Raspberry Pi → linux-arm64
-```
-
-📦 [All release binaries](https://github.com/luqman-v1/9router-go/releases/latest) • 🔨 [Build from source](#-setup-guide)
+Hoặc cài trực tiếp từ mục **Công cụ CLI (CLI Tools)** trên dashboard Việt hóa (với OpenCode hỗ trợ chọn nhiều model và giữ nguyên các cấu hình sẵn có).
 
 ---
 
-## 💡 Key Features
+## 🔄 Dùng chung cơ sở dữ liệu với 9Router
 
-- 🖥️ Native Svelte 5 dashboard: providers, OAuth, combos, proxy pools, API keys, usage, quota, settings, plans, per-entry sidebar visibility
-- 💱 Cost display in USD, IDR, EUR and ten more currencies — editable rate table, dual display, one-click refresh from a public provider
-- 🔌 OpenAI Chat, Claude Messages, Gemini, Ollama-compatible, Responses, embeddings, media, search, web tools
-- 🔁 Combos with fallback, round-robin, sticky routing, fusion, capability-aware reordering
-- 👥 Per-provider executors, OAuth refresh, reactive 401 retry
-- 📡 Live usage + console-log SSE streams, stall detection
-- 💾 SQLite WAL persistence, outbound proxy support, self-update, MITM commands, Docker, cross-compilation
+**Cả `9router` (Next.js) và `9router-go` dùng chung một schema SQLite:**
 
-For sequential combo routing, set **Model response timeout** in seconds (decimals
-such as `5.3` are fine) in the combo's Edit dialog, or from the compact field on the
-combo card. Empty or `0` disables it. The timer covers each model
-candidate except the last, including connection selection and waiting for a
-usable response. If it expires before output is committed, the router cancels
-that candidate and tries the next. The last candidate keeps the gateway's
-normal deadline, so the setting never makes a combo fail sooner than it would
-without it (#744). An active stream is not cut off by this setting. For
-non-streaming requests, the timer covers the wait for the complete response.
-Fusion panel timing is separate. A model that times out is left out of that
-combo for a
-grace period (default 5 minutes, set per combo under the timeout in the Edit
-dialog; `0` re-includes it on the next request) and then rejoins the chain. If
-every model in the chain is inside its grace period, the full chain is used. The
-pause is held in memory and resets on restart. Stored as
-`firstTokenGraceMs` next to the timeout. The dashboard shows seconds; the setting is stored in
-milliseconds as `comboStrategies[comboName].firstTokenTimeoutMs`.
-
----
-
-## 🔄 Sharing a database with 9Router
-
-**Already running [9Router](https://github.com/decolua/9router) (the Next.js version)? 9router-go reads that exact database. There is no import, no export, and no migration step.**
-
-Both projects default to the same file and speak the same schema:
-
-| | Path |
-|---|---|
+| Hệ điều hành | Đường dẫn mặc định |
+| --- | --- |
 | macOS / Linux | `~/.9router/db/data.sqlite` |
 | Windows | `%APPDATA%\9router\db\data.sqlite` |
-| Docker | `/data/db/data.sqlite` inside the container |
+| Docker | `/data/db/data.sqlite` |
 
-Stop 9Router, start 9router-go, and log in with your existing password. Your provider connections, proxy pools, combos, API keys, model aliases, and usage history are all there — 9router-go's own dashboard renders them, because it *is* the same data.
-
-**You don't even have to stop 9Router** if you want to keep the Node.js dashboard around. Run 9router-go on a different port against the same `DATA_DIR`:
-
-```bash
-# 9Router on :20128 (Next.js)  ·  9router-go on :20130 (Go, same DB)
-PORT=20130 DATA_DIR=/home/you/.9router ./9router-go
-```
-
-Both read the same tables, so a connection you add in either dashboard shows up in the other. SQLite serialises the writes; the supported setup is one active writer, so avoid editing the same combo or settings entry in both at the same moment.
-
-**Running it the other way round** (9router-go first, then pointing 9Router at the same directory) works the same way. 9router-go will have added two columns to `providerConnections` (`lastUsedAt`, `consecutiveUseCount`) and one extra table (`upstream_leases`). Upstream ignores both — its schema sync is additive and doesn't drop unknown columns — so nothing breaks.
-
-What 9router-go will **not** do:
-
-- **Import a legacy JSON export.** If your 9Router data still lives in old JSON files, start upstream once to convert them, then switch.
-- **Run destructive migrations or pre-migration backups.** Its bootstrap only ever *adds* — create missing tables, add missing columns, seed missing rows. It never drops or retypes.
-- **Interpret `_meta.schemaVersion`.** It's upstream's migration bookkeeping. A database written by a much newer 9Router release should be checked before you rely on it.
-
-Take a backup first if the database matters:
-
-```bash
-cp -r ~/.9router/db ~/9router-db-backup   # stop the daemon first — see DATABASE.md
-```
-
-Full schema, operator contract, and multi-process limits: [`DATABASE.md`](DATABASE.md). Routing internals: [`ARCHITECTURE.md`](ARCHITECTURE.md).
+- Bạn có thể dừng `9router` rồi bật `9router-go` trên cùng `DATA_DIR` để giữ nguyên toàn bộ dữ liệu cũ.
+- Khi cần quay lại `9router` bản gốc, mọi dữ liệu vẫn tương thích (các bảng/cột bổ sung bởi `9router-go` mang tính cộng thêm, không phá hủy dữ liệu cũ).
+- Nên sao lưu thư mục DB trước khi thay đổi lớn (`cp -r ~/.9router/db ~/9router-db-backup` sau khi dừng dịch vụ). Chi tiết xem [`DATABASE.md`](DATABASE.md) và [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ---
 
-## 📸 Screenshots
+## 📸 Ảnh chụp màn hình
 
-![9router-go dashboard — Providers view](docs/screenshots/providers.png)
+![9router-go dashboard — Giao diện Nhà cung cấp](docs/screenshots/providers.png)
 
-![9router-go dashboard — Endpoint & API key setup](docs/screenshots/endpoint.png)
+![9router-go dashboard — Thiết lập Endpoint & API key](docs/screenshots/endpoint.png)
 
 ---
 
-## ⚙️ Setup Guide
+## ⚙️ Hướng dẫn cài đặt & Cấu hình
 
-### Release binary
+### Biên dịch từ mã nguồn
 
-Download from [GitHub Releases](https://github.com/luqman-v1/9router-go/releases/latest), verify against `SHA256SUMS.txt`.
-
-### 🧪 Experimental builds
-
-Unreleased work also ships as **experimental** builds. They are published
-separately and are never offered to a normal install:
-
-- GitHub Releases marks them **Pre-release**, so `releases/latest` — the URL
-  `9router-go update` falls back to — keeps pointing at the stable version.
-- Docker Hub tags them `exp` (`luqmenul/9router-go:exp`), never `latest`.
+Yêu cầu **Go 1.27+** và **Bun 1.x** (dashboard được nhúng thẳng vào binary Go nên cần build phần web trước):
 
 ```bash
-docker pull luqmenul/9router-go:exp
-```
-
-Opt in only if you want to help shake out bugs. `9router-go update` will not
-install one over a stable release — grab the asset for your platform from the
-[pre-releases page](https://github.com/luqman-v1/9router-go/releases) and
-replace the running binary with it.
-
-### Build from source
-
-Prerequisites: Go 1.27 and Bun 1.x (dashboard is embedded into the binary, so build web first):
-
-```bash
-git clone https://github.com/luqman-v1/9router-go.git
-cd 9router-go
+git clone https://github.com/tuthansatthu1502-sudo/9router-go-vi.git
+cd 9router-go-vi
 make web-build   # bun install --frozen-lockfile && bun run build
-make build       # embeds VERSION into the Go binary
+make build       # nhúng VERSION và dashboard vào binary Go
 ```
 
-### Run
+*(Để build đúng bản Việt hóa kèm toàn bộ mod qua GitHub Actions, xem chi tiết trong [`README-VI.md`](README-VI.md).)*
 
-Defaults are enough for most people — plain `9router-go` listens on port `20130` with data in `~/.9router`:
+### Tùy chỉnh biến môi trường khi chạy
 
 ```bash
-9router-go
-curl http://localhost:20130/health
-./9router-go version
+PORT=20128 ./9router-go                        # Đổi cổng lắng nghe
+DATA_DIR=/home/opc/.9router-go ./9router-go    # Đổi thư mục dữ liệu
+DB_PATH=/srv/9router/data.sqlite ./9router-go  # Chỉ định thẳng file SQLite
+HOST=127.0.0.1 ./9router-go                    # Chỉ lắng nghe nội bộ sau reverse proxy
 ```
 
-Only override when you need something different (`PORT`, `DATA_DIR`/`DB_PATH` — there are no `--port` flags):
+### 🔑 Đăng nhập Dashboard lần đầu
 
-```bash
-PORT=20129 ./9router-go                        # different port
-DATA_DIR=/srv/9router ./9router-go              # different data dir
-DB_PATH=/srv/9router/data.sqlite ./9router-go   # explicit SQLite file
-HOST=127.0.0.1 ./9router-go                     # localhost only, behind a reverse proxy
-```
+- **Trên `localhost` (`127.0.0.1`):** Lần đầu dùng mật khẩu mặc định `123456`, sau đó đổi trong **Cài đặt → Hồ sơ**.
+- **Trên VPS / Docker / mạng LAN:** Để bảo mật, truy cập từ xa chặn mật khẩu mặc định `123456`. Bạn cần đặt `INITIAL_PASSWORD` trước khi chạy:
+  ```bash
+  INITIAL_PASSWORD="mat-khau-manh-cua-ban" ./9router-go
+  ```
+  Hoặc mở SSH port-forwarding (`ssh -L 20130:127.0.0.1:20130 user@vps`) để đăng nhập lần đầu rồi đổi mật khẩu.
 
-### 🔑 Dashboard Login & Fresh Install
-
-- **Localhost (`localhost` / `127.0.0.1`)**: First login uses the default compatibility password `123456`. Once logged in, change your password in **Settings → Profile**.
-- **Remote / VPS / Docker / LAN**: For security (preventing public takeover of fresh installs with known defaults, CVE-2026-56679), remote access blocks the default `123456` password. You **must** either:
-  1. **Set `INITIAL_PASSWORD` on launch (Recommended)**:
-     ```bash
-     INITIAL_PASSWORD="your-secure-password" ./9router-go
-     # Or in your .env file:
-     # INITIAL_PASSWORD=your-secure-password
-     ```
-  2. **Or access via SSH port-forwarding first**:
-     ```bash
-     ssh -L 20130:127.0.0.1:20130 user@remote-host
-     # Open http://localhost:20130, login with 123456, then change password in Settings
-     ```
-
-### Client example
+### Ví dụ gọi API trực tiếp
 
 ```bash
 curl http://localhost:20130/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -H 'Authorization: Bearer sk-your-api-key' \
-  -d '{"model":"ag/gemini-3.8-flash-high","messages":[{"role":"user","content":"Hello"}],"stream":true}'
+  -d '{"model":"ag/gemini-3.8-flash-high","messages":[{"role":"user","content":"Xin chào"}],"stream":true}'
 ```
 
-For Claude Messages clients: `ANTHROPIC_BASE_URL=http://localhost:20130/v1`.
+Với client chuẩn Claude Messages: đặt `ANTHROPIC_BASE_URL=http://localhost:20130/v1`.
 
 <details>
-<summary><b>Advanced: environment variables, API surface, auth, database</b></summary>
+<summary><b>Nâng cao: Biến môi trường, API endpoints và xác thực</b></summary>
 
-### Environment
+### Biến môi trường chính
 
-| Variable | Default | Purpose |
+| Biến | Mặc định | Mục đích |
 | --- | --- | --- |
-| `PORT` | `20130` | HTTP port |
-| `HOST` / `BIND_ADDR` | all interfaces | Listener address |
-| `DATA_DIR` | `~/.9router` (`%APPDATA%/9router` on Windows) | Data root |
-| `DB_PATH` | `$DATA_DIR/db/data.sqlite` | SQLite file |
-| `INITIAL_PASSWORD` | unset (fallback `123456` locally) | First dashboard password |
-| `RTK_ENABLED` | `true` | RTK input compression |
-| `CAVEMAN_ENABLED` / `PONYTAIL_ENABLED` | `false` | Style savers |
-| `AUTO_UPDATE` | `false` | Background self-update |
-| `HTTP_PROXY` / `HTTPS_PROXY` | Go defaults | Upstream egress proxy |
-| `PPROF_ENABLED` | `false` | Expose `/debug/pprof/*` (keep off on untrusted networks) |
-| `TRUST_PROXY` / `TRUST_CLOUDFLARE` | unset | Trust forwarded client-IP headers |
-| `TRUSTED_PROXIES` | unset | CIDR list of the reverse proxies whose forwarded client-IP headers are trusted |
-| `GEMINI_WEB_ROTATION` | `on` | Renew the Gemini Web session cookie in the background (see below) |
+| `PORT` | `20130` | Cổng HTTP |
+| `HOST` / `BIND_ADDR` | mọi giao diện | Địa chỉ lắng nghe |
+| `DATA_DIR` | `~/.9router` (`%APPDATA%/9router` trên Windows) | Thư mục gốc lưu dữ liệu |
+| `DB_PATH` | `$DATA_DIR/db/data.sqlite` | Đường dẫn file SQLite |
+| `INITIAL_PASSWORD` | chưa đặt (`123456` trên localhost) | Mật khẩu khởi tạo dashboard |
+| `RTK_ENABLED` | `true` | Bật nén đầu vào RTK Token Saver |
+| `CAVEMAN_ENABLED` / `PONYTAIL_ENABLED` | `false` | Bộ lọc rút gọn phong cách phản hồi |
+| `AUTO_UPDATE` | `false` | Tự cập nhật nền (đã tắt mặc định ở bản VI) |
+| `HTTP_PROXY` / `HTTPS_PROXY` | mặc định Go | Proxy đầu ra tới nhà cung cấp |
+| `PPROF_ENABLED` | `false` | Mở `/debug/pprof/*` (tắt ở môi trường không tin cậy) |
+| `TRUST_PROXY` / `TRUST_CLOUDFLARE` | chưa đặt | Tin cậy header IP client từ proxy |
+| `TRUSTED_PROXIES` | chưa đặt | Danh sách CIDR/IP của reverse proxy tin cậy |
+| `GEMINI_WEB_ROTATION` | `on` | Tự làm mới cookie phiên `gemini-web` chạy nền |
 
-#### Gemini Web session renewal
-
-The `gemini-web` provider reaches `gemini.google.com` with a session cookie,
-and Google rotates the session's timestamp cookie (`__Secure-1PSIDTS`) every
-few minutes. The router renews it in the background, so a signed-in account
-keeps reaching the models it pays for instead of falling back to one model
-after a few minutes.
-
-**There are three ways to get a session, and the dashboard offers two of
-them as a button.**
-
-1. *A throwaway browser* — the safest. The button opens a browser with a
-   profile of its own, waits for the Google sign-in, reads the session out of
-   it, then closes the browser and deletes the profile. Nothing is left
-   running that could rotate the session, so the router's renewal is the
-   only one.
-2. *A browser that is already signed in* — the convenient one. The button
-   opens the browser's own cookie database, takes the key that seals it from
-   the platform's secret store (the login keyring on Linux, the Keychain on
-   macOS, the profile's "Local State" file on Windows), and unseals the
-   cookies. **A browser that is still open keeps rotating the same session**
-   and the router renews it from the other side, and the two cancel each
-   out — which signs the account out. Close the browser first, or use the
-   throwaway browser above. The dashboard says so when it finds a browser
-   that is running.
-3. *A cookie you paste* — the fallback. Copy the cookie header from an
-   Incognito window that you close right after, not from a normal tab, and
-   paste it into the connection form.
-
-Set `GEMINI_WEB_ROTATION=off` to run the router without renewing anything at
-all. That is the right choice when the credential belongs to a browser you
-want to keep using.
-
-`.env.example` documents the security-sensitive subset and OAuth overrides.
-
-A forwarded client-IP header is only read when the TCP peer is inside the
-trusted set — otherwise a client could rotate `X-Forwarded-For` and give every
-login attempt its own rate-limit bucket. `TRUST_PROXY=true` trusts loopback and
-the RFC1918/link-local ranges; `TRUSTED_PROXIES` takes a comma-separated list
-of CIDRs or single IPs and **replaces** those defaults, so set it when the
-proxy connects from an address outside them.
-
-Behind a proxy that is *not* in the trusted set, every request is bucketed by
-the proxy's own socket address, so all users of that proxy share one login
-bucket: five failed attempts lock them all out. `TRUSTED_PROXIES` is the knob
-that separates them again.
-
-### API surface
+### Các API chính
 
 ```text
 POST /v1/chat/completions       OpenAI Chat Completions
@@ -415,61 +247,41 @@ POST /v1/messages               Claude Messages
 POST /v1/responses              Responses API
 POST /v1/embeddings             Embeddings
 POST /api/chat                  Ollama-compatible chat
-GET  /v1/models                 Model catalog
-POST /v1/images/generations     Image generation
-POST /v1/videos/generations     Video generation
-POST /v1/audio/speech           Text to speech
-POST /v1/audio/transcriptions   Speech to text
-POST /v1/search                 Web search
-GET  /api/usage/stream          Live usage SSE
-GET  /health                    Liveness
-GET  /api/version               Version metadata
+GET  /v1/models                 Danh mục model
+POST /v1/images/generations     Tạo ảnh
+POST /v1/videos/generations     Tạo video
+POST /v1/audio/speech           Chuyển văn bản thành giọng nói
+POST /v1/audio/transcriptions   Nhận dạng giọng nói
+POST /v1/search                 Tìm kiếm web
+GET  /api/usage/stream          Luồng SSE thống kê trực tiếp
+GET  /health                    Kiểm tra sức khỏe dịch vụ
+GET  /api/version               Thông tin phiên bản
 ```
 
-### Authentication
+### Bảo mật & Xác thực
 
-- Public: `/health`, dashboard HTML/assets, `/login`, OAuth callbacks.
-- Proxy routes need an active client API key (`Authorization: Bearer` / `X-API-Key`).
-- Dashboard APIs need a session cookie, CLI token, or API key; destructive ops (shutdown, update, DB import) need a session or CLI token.
-- The API server defaults to all interfaces — bind localhost or protect the port outside trusted machines.
-
-### Database compatibility
-
-Go reads/writes the upstream 9router table/JSON shapes and bootstraps the core schema on startup (creates the 11 tables when absent, backfills missing columns, seeds an empty settings row) — a fresh `DATA_DIR` just works, no upstream install needed. Existing databases are never modified beyond additive backfills. Full contract in [`DATABASE.md`](DATABASE.md), routing internals in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+- Công khai: `/health`, tài nguyên HTML/JS/CSS dashboard, `/login`, OAuth callback.
+- Các tuyến proxy (`/v1/*`): yêu cầu client API key hợp lệ (`Authorization: Bearer` hoặc `X-API-Key`).
+- Các API dashboard: yêu cầu session cookie, CLI token hoặc API key; thao tác nhạy cảm (tắt máy, nhập DB) bắt buộc dùng session cookie hoặc CLI token.
 
 </details>
 
 ---
 
-## 🤝 Contributing
+## 📚 Tài liệu tham khảo
 
-Issues and pull requests use templates, so pick the right one rather than opening a blank report:
+- [`README-VI.md`](README-VI.md) — Quy trình dịch, build, kiểm thử và cài đặt bản Việt hóa trên GitHub Actions
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — Kiến trúc định tuyến, nhà cung cấp và cấu trúc runtime
+- [`DATABASE.md`](DATABASE.md) — Cấu trúc bảng SQLite & cam kết tương thích
+- [`ROADMAP.md`](ROADMAP.md) — Định hướng đề xuất của upstream
+- [`CHANGELOG.md`](CHANGELOG.md) — Lịch sử phát hành gốc (kèm mảnh thay đổi trong [`.changes/`](.changes/))
+- [`docs/TELEGRAM_RELEASE_NOTIFICATIONS.md`](docs/TELEGRAM_RELEASE_NOTIFICATIONS.md) — Cấu hình thông báo phát hành qua Telegram
 
-- **Bug report** — something behaves incorrectly. Include a reproduction, `9router-go version`, OS, and the log excerpt around the failure.
-- **Feature request** — the problem you cannot solve today, the surface it touches, and whether upstream already has it.
-- **Upstream parity** — a behaviour `decolua/9router` has and this gateway does not; link the upstream commit or PR.
-- **Question** — configuration and usage help.
+## 🙏 Nguồn gốc & Ghi nhận
 
-PRs follow the checks CI runs: `go vet ./...`, `go test -count=1 ./...`, `make test-integration`, plus `cd web && bun test` and `make vet-svelte` for anything touching the dashboard. Before writing code, skim [`AGENTS.md`](AGENTS.md) — provider isolation and the Go/Svelte conventions there are enforced by review.
+- **Fork từ:** [luqman-v1/9router-go](https://github.com/luqman-v1/9router-go) — dự án gốc bằng Go mà bản Việt hóa này phát triển tiếp
+- **Dựa trên ý tưởng & tương thích dữ liệu với:** [decolua/9router](https://github.com/decolua/9router) — gateway & dashboard Next.js nguyên bản
 
-Everyone whose commit landed in the repository is credited on the wiki's [**Owner & Contributors**](https://luqman-v1.github.io/9router-go/team.html) page — photo, username, and contribution count, generated from the GitHub API.
+## 📄 Giấy phép
 
-## 📚 Docs
-
-**Full documentation, searchable:** [**9router-go Wiki**](https://luqman-v1.github.io/9router-go/) — installation, usage, API reference, dashboard, providers, architecture, database, CLI, and a screenshot gallery. Every page supports `?q=` search and `#section` deep links.
-
-Repository references:
-
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — routing, providers, runtime layout
-- [`DATABASE.md`](DATABASE.md) — SQLite schema & operator contract
-- [`ROADMAP.md`](ROADMAP.md) — proposals only, not current behavior
-- [`CHANGELOG.md`](CHANGELOG.md) — release history (Go **v1.9.15**, upstream baseline `decolua/9router`). Work merged since the last tag lives in [`.changes/`](.changes/) and is folded in at the next release; the dashboard's changelog modal shows both. Check what you are running with `9router-go version`.
-- [`docs/TELEGRAM_RELEASE_NOTIFICATIONS.md`](docs/TELEGRAM_RELEASE_NOTIFICATIONS.md) — one-time setup for the release notice posted to Telegram
-
-## Credits
-
-- [9Router](https://github.com/decolua/9router) — original Next.js gateway & dashboard this Go port preserves compatibility with
-
-## 📄 License
-
-MIT License — lihat [`LICENSE`](https://github.com/luqman-v1/9router-go/blob/main/LICENSE).
+MIT License — xem [`LICENSE`](LICENSE).
