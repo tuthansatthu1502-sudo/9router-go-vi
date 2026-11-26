@@ -620,7 +620,16 @@ index 4bed427..6f9cf8a 100644
  		caps.Vision, caps.Reasoning, caps.Jailbreak = edit.Vision, edit.Reasoning, edit.Jailbreak
  		if edit.ContextWindow > 0 {
  			caps.ContextWindow = edit.ContextWindow
-@@ -1876,7 +1925,7 @@ func GetCapabilitiesDetailForModel(provider, model string) CapabilitiesDetail {
+@@ -1501,6 +1550,8 @@ func GetCapabilitiesForModel(provider, model string) Capabilities {
+ 			caps.MaxOutput = edit.MaxOutput
+ 		}
+ 	}
++	// The stable upstream sparse editor has the final word over legacy edits.
++	LookupModelCapsOverride(provider, model).applyToCapabilities(&caps)
+ 	return caps
+ }
+ 
+@@ -1876,7 +1927,7 @@ func GetCapabilitiesDetailForModel(provider, model string) CapabilitiesDetail {
  		}
  	}
  
@@ -638,8 +647,8 @@ index 4bed427..6f9cf8a 100644
  		ThinkingFormat:          thinkingFormat,
  		ThinkingCanDisable:      caps.CanDisableThinking(),
  		ThinkingRange:           thinkingRange,
-@@ -1943,6 +1992,18 @@ func GetCapabilitiesDetailForModel(provider, model string) CapabilitiesDetail {
- 	}
+@@ -1973,6 +2022,18 @@ func finishCapsDetail(caps Capabilities, cw, maxOut int, thinkingFormat *string, thinkingRange any, provider, model string) CapabilitiesDetail {
+ 	return detail
  }
  
 +func detailJailbreak(provider, model string, caps Capabilities) bool {
@@ -1332,9 +1341,9 @@ index 01a3acb..6e7f948 100644
 +    }
 +    showAddCustomModelModal = true
 +  }
-   let showEditNodeModal = $state(false)
-   let showExportKeysModal = $state(false)
-   let showShareProviderModal = $state(false)
+   // Per-model capability editor (the model editor): one modal, pointed at
+   // whichever row's tune button was pressed.
+   let showCapsEditor = $state(false)
 @@ -1234,6 +1256,9 @@
        untrack(() => {
          if (lastLoadedProviderId !== pid) {

@@ -54,3 +54,49 @@
          }
        })
      } catch (err) {
+diff --git a/internal/providers/catalog_sparse_override_test.go b/internal/providers/catalog_sparse_override_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/providers/catalog_sparse_override_test.go
+@@ -0,0 +1,41 @@
++package providers
++
++import "testing"
++
++func TestSparseEditorWinsOverLegacyCatalogEdits(t *testing.T) {
++	InstallModelCapsOverrideLoader(nil)
++	RestoreCatalogEdits(nil)
++	t.Cleanup(func() {
++		InstallModelCapsOverrideLoader(nil)
++		RestoreCatalogEdits(nil)
++	})
++	const model = "gpt-4o"
++	sibling := GetCapabilitiesDetailForModel("openrouter", model)
++	SetCatalogEdit("openai", model, CatalogModelEdit{Vision: false, ContextWindow: 64000, MaxOutput: 511})
++	InstallModelCapsOverrideLoader(func() (map[string]string, error) {
++		return map[string]string{"openai|gpt-4o": `{"vision":true,"contextWindow":32000,"maxOutput":256}`}, nil
++	})
++	for _, provider := range []string{"openai", "oa"} {
++		t.Run(provider, func(t *testing.T) {
++			basic := GetCapabilitiesForModel(provider, model)
++			detail := GetCapabilitiesDetailForModel(provider, model)
++			if !basic.Vision || basic.ContextWindow != 32000 || basic.MaxOutput != 256 ||
++				!detail.Vision || detail.ContextWindow != 32000 || detail.MaxOutput != 256 {
++				t.Fatalf("sparse editor lost to legacy edit: basic=%+v detail=%+v", basic, detail)
++			}
++		})
++	}
++	other := GetCapabilitiesDetailForModel("openrouter", model)
++	if other.Vision != sibling.Vision || other.ContextWindow != sibling.ContextWindow || other.MaxOutput != sibling.MaxOutput {
++		t.Fatal("sparse editor changed another provider")
++	}
++	InstallModelCapsOverrideLoader(nil)
++	for _, provider := range []string{"openai", "oa"} {
++		basic := GetCapabilitiesForModel(provider, model)
++		detail := GetCapabilitiesDetailForModel(provider, model)
++		if basic.Vision || basic.ContextWindow != 64000 || basic.MaxOutput != 511 ||
++			detail.Vision || detail.ContextWindow != 64000 || detail.MaxOutput != 511 {
++			t.Fatalf("Auto did not restore legacy edit for %s: basic=%+v detail=%+v", provider, basic, detail)
++		}
++	}
++}
