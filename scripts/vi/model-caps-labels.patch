@@ -1,0 +1,56 @@
+--- a/web/src/components/connections/ModelCapsEditorModal.svelte
++++ b/web/src/components/connections/ModelCapsEditorModal.svelte
+@@ -16,6 +16,21 @@
+   }
+ 
+   let { isOpen, providerId, model, onClose, onSaved }: Props = $props()
++
++  // Display metadata only: preserve server field keys, types and detected values.
++  const fieldDisplay: Record<string, { label: string; desc: string }> = {
++    vision: { label: 'Vision', desc: 'Reads image input' },
++    pdf: { label: 'PDF', desc: 'Reads PDF / documents' },
++    audioInput: { label: 'Audio input', desc: 'Reads audio input' },
++    videoInput: { label: 'Video input', desc: 'Reads video input' },
++    imageOutput: { label: 'Image output', desc: 'Generates images' },
++    audioOutput: { label: 'Audio output', desc: 'Generates audio' },
++    search: { label: 'Web search', desc: 'Built-in web search / grounding' },
++    tools: { label: 'Tool calling', desc: 'Function / tool calling' },
++    reasoning: { label: 'Reasoning', desc: 'Thinking / reasoning' },
++    contextWindow: { label: 'Context window', desc: 'Max input tokens' },
++    maxOutput: { label: 'Max output', desc: 'Max output tokens' },
++  }
+ 
+   // One editable field as the operator is editing it: `value` is a string for
+   // both types so a number input and a text input share one state shape, and
+@@ -53,10 +68,13 @@
+       fields = (data.fields ?? []).map((f) => {
+         const pinned = stored[f.key]
+         const detectedValue = detected[f.key]
++        const detectedLabel = typeof detectedValue === 'boolean'
++          ? detectedValue ? 'On' : 'Off'
++          : detectedValue === undefined || detectedValue === null ? '' : String(detectedValue)
+         return {
+           key: f.key,
+-          label: f.label,
+-          desc: f.desc,
++          label: fieldDisplay[f.key]?.label ?? f.label,
++          desc: fieldDisplay[f.key]?.desc ?? f.desc,
+           type: f.type,
+           value:
+             pinned === undefined || pinned === null
+@@ -64,14 +82,7 @@
+               : typeof pinned === 'boolean'
+                 ? String(pinned)
+                 : String(pinned),
+-          detected:
+-            detectedValue === undefined || detectedValue === null
+-              ? ''
+-              : typeof detectedValue === 'boolean'
+-                ? detectedValue
+-                  ? 'on'
+-                  : 'off'
+-                : String(detectedValue),
++          detected: detectedLabel,
+         }
+       })
+     } catch (err) {
