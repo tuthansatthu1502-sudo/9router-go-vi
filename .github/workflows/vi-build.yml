@@ -76,6 +76,14 @@ jobs:
       - name: Verify installer refuses invalid releases
         if: steps.existing.outputs.skip != 'true'
         run: python3 -m unittest discover -s scripts/vi -p 'test_*.py' -v
+      - name: Prove editor browser regression fails on the original UI
+        if: steps.existing.outputs.skip != 'true'
+        working-directory: vi-source
+        run: |
+          cd web
+          bunx playwright install --with-deps chromium
+          cd ..
+          bash scripts/vi/verify-editor-base.sh
       - name: Build English reference
         if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
@@ -113,6 +121,7 @@ jobs:
           bunx playwright install --with-deps chromium
           cp ../scripts/vi/smoke.mjs scripts/vi/smoke.mjs
           bun scripts/vi/smoke.mjs
+          E2E_GATEWAY_BINARY="$PWD/../9router-go-linux-amd64" E2E_SHOTS="$PWD/vi-report" bun test e2e/allProviderModelEdit.test.ts e2e/providerQuotaWindows.test.ts
       - name: Package verified build
         if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
@@ -147,4 +156,12 @@ jobs:
         working-directory: vi-source
         run: |
           TAG="$(python3 -c 'import json; print(json.load(open("vi-build.json"))["release_tag"])')"
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "9router-go $(cat VERSION) · Tiếng Việt" --notes-file vi-notes.md 9router-go-linux-amd64 SHA256SUMS.txt vi-build.json
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "9router-go $(cat VERSION) · Tiếng Việt" --notes-file vi-notes.md
+          for asset in 9router-go-linux-amd64 SHA256SUMS.txt vi-build.json; do
+            for attempt in 1 2 3; do
+              if gh release upload "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --clobber; then break; fi
+              test "$attempt" -lt 3
+              sleep 5
+            done
+          done
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

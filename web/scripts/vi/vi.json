@@ -3596,5 +3596,6 @@
   "Function / tool calling": "Gọi hàm / công cụ",
   "Thinking / reasoning": "Tư duy / suy luận",
   "Max input tokens": "Số token đầu vào tối đa",
-  "Max output tokens": "Số token đầu ra tối đa"
+  "Max output tokens": "Số token đầu ra tối đa",
+  "Model name": "Tên mô hình"
 }

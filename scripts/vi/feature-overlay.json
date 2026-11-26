@@ -1,6 +1,6 @@
 {
   "base_commit": "9763d8c6597a8f97b76c815eb348356377f6cffd",
-  "patches": ["scripts/vi/compatible-model-edit.patch", "scripts/vi/antigravity-catalog-edit.patch", "scripts/vi/model-caps-labels.patch"],
+  "patches": ["scripts/vi/compatible-model-edit.patch", "scripts/vi/antigravity-catalog-edit.patch", "scripts/vi/all-provider-model-edit.patch", "scripts/vi/model-caps-labels.patch"],
   "files": [
     "internal/clientconfig/adapter.go",
     "internal/clientconfig/opencode.go",
@@ -27,6 +27,7 @@
     ".changes/4-vi-custom-model-llm-probe.md",
     ".changes/8-vi-compatible-model-edit.md",
     ".changes/9-vi-antigravity-catalog-edit.md",
-    ".changes/10-vi-1.9.17.md"
+    ".changes/10-vi-all-provider-model-edit.md",
+    ".changes/11-vi-1.9.17.md"
   ]
 }
