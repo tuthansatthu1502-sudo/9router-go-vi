@@ -12,6 +12,7 @@ const routes = ['/dashboard/endpoint', '/dashboard/providers', '/dashboard/combo
   '/dashboard/usage', '/dashboard/quota', '/dashboard/token-saver', '/dashboard/cli-tools',
   '/dashboard/profile', '/dashboard/security', '/dashboard/proxy-pools', '/dashboard/skills',
   '/dashboard/media-providers/image', '/dashboard/media-providers/tts']
+if (fs.existsSync('src/components/PlaygroundView.svelte')) routes.push('/dashboard/playground')
 
 function rss(pid) {
   const value = fs.readFileSync(`/proc/${pid}/status`, 'utf8').match(/^VmRSS:\s+(\d+)/m)
@@ -155,6 +156,58 @@ async function verifyAntigravityEdit(page, origin) {
   if (models.some(m => ['ag', 'antigravity'].includes(m.providerAlias) && m.id === model)) throw new Error('Editing duplicated a registry model')
 }
 
+async function verifyStableReleaseUi(page, origin) {
+  if (!fs.existsSync('src/components/PlaygroundView.svelte')) return
+  await page.goto(origin + '/dashboard/playground', { waitUntil: 'load' })
+  await page.getByRole('heading', { name: 'Thử nghiệm', exact: true }).waitFor()
+  const model = page.getByLabel('Mô hình dùng để trò chuyện', { exact: true })
+  const prompt = page.getByLabel('Lời nhắc cần gửi', { exact: true })
+  await model.fill('vendor/keep-model-id')
+  await prompt.fill('Keep operator text unchanged')
+  if (await model.inputValue() !== 'vendor/keep-model-id' ||
+      await prompt.inputValue() !== 'Keep operator text unchanged') {
+    throw new Error('Playground localization changed operator input')
+  }
+  await page.getByText('Khóa API (không bắt buộc)', { exact: true }).waitFor()
+  await page.screenshot({ path: path.join(reportDir, 'vi-playground.png'), fullPage: true })
+
+  await page.goto(origin + '/dashboard/providers/opencode', { waitUntil: 'load' })
+  await page.getByTitle('Chỉnh sửa khả năng', { exact: true }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Khả năng của mô hình', exact: true })
+  await dialog.waitFor()
+  await dialog.getByText('Đọc PDF / tài liệu', { exact: true }).waitFor()
+  await dialog.getByText('Số token đầu ra tối đa', { exact: true }).waitFor()
+  const vision = dialog.getByLabel('Giá trị Thị giác', { exact: true })
+  const context = dialog.getByLabel('Giá trị Cửa sổ ngữ cảnh', { exact: true })
+  await vision.selectOption('false')
+  await context.fill('64000')
+  const endpoint = (response) => new URL(response.url()).pathname.endsWith('/caps') &&
+    response.request().method() === 'PUT'
+  const saved = page.waitForResponse(endpoint)
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
+  const savedResponse = await saved
+  const sent = savedResponse.request().postDataJSON()
+  if (!savedResponse.ok() || Object.keys(sent.capsOverride).length !== 2 ||
+      sent.capsOverride.vision !== false || sent.capsOverride.contextWindow !== 64000) {
+    throw new Error('Localized capability editor changed sparse API keys or values: ' + JSON.stringify(sent))
+  }
+  await dialog.getByText('Đã lưu.', { exact: true }).waitFor()
+  if (await context.inputValue() !== '64000' || await vision.inputValue() !== 'false') {
+    throw new Error('Localized capability editor did not restore saved values')
+  }
+  await page.screenshot({ path: path.join(reportDir, 'vi-model-capabilities.png'), fullPage: true })
+  await vision.selectOption('')
+  await context.fill('')
+  const cleared = page.waitForResponse(endpoint)
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click()
+  const clearedResponse = await cleared
+  if (!clearedResponse.ok() || Object.keys(clearedResponse.request().postDataJSON().capsOverride).length) {
+    throw new Error('Auto fields must be omitted from the capability override')
+  }
+  await dialog.getByText('Đã lưu.', { exact: true }).waitFor()
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click()
+}
+
 async function run(binary, locale, port) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), '9router-vi-smoke-'))
   const homeDir = path.join(dataDir, 'home')
@@ -255,6 +308,7 @@ async function run(binary, locale, port) {
           await verifyReleaseUi(page, origin)
           await verifyCompatibleModelEdit(page, origin)
           await verifyAntigravityEdit(page, origin)
+          await verifyStableReleaseUi(page, origin)
         }
         // Seed three gateway combos, select only two, and exercise the real
         // dashboard -> HTTP handler -> JSONC writer path without any LLM call.
