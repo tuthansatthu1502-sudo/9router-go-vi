@@ -37,3 +37,13 @@ git add CHANGELOG.md .changes/
 
 That files every fragment under `## [v1.9.11] - <date>`, drops the now-empty
 `[Unreleased]` section, and empties this folder.
+
+## Vietnamese distribution releases
+
+Write numbered fragments in Vietnamese, keeping product names, model IDs,
+commands, API values, and error codes unchanged. The Vietnamese build workflow
+compares `.changes/` at the current overlay commit with the overlay commit
+recorded by the previous published Vietnamese release. It appends only the new
+or changed numbered fragments to that GitHub Release's Vietnamese notes, so
+older entries are not repeated. Keep this step in the workflow whenever release
+publishing changes.
