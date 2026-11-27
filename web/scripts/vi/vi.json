@@ -3597,5 +3597,14 @@
   "Thinking / reasoning": "Tư duy / suy luận",
   "Max input tokens": "Số token đầu vào tối đa",
   "Max output tokens": "Số token đầu ra tối đa",
-  "Model name": "Tên mô hình"
+  "Model name": "Tên mô hình",
+  "Combo Member Attempt Cap": "Giới hạn số lần thử cho mỗi thành viên tổ hợp",
+  "How many failed accounts one combo member may spend before the combo moves to its next model.": "Số tài khoản gặp lỗi tối đa mà một thành viên tổ hợp được thử trước khi tổ hợp chuyển sang mô hình tiếp theo.",
+  "0 (default) means off": "0 (mặc định) nghĩa là tắt",
+  ": the member tries every account it has.": ": thành viên đó sẽ thử mọi tài khoản hiện có.",
+  "is the suggested value when you turn it on. Values are capped at 10, which is the most the member loop will ever try.": "là giá trị đề xuất khi bật tính năng này. Giá trị bị giới hạn tối đa ở mức 10, cũng là số lần cao nhất vòng lặp thành viên sẽ thử.",
+  "Total Request Timeout (ms)": "Thời gian chờ toàn bộ yêu cầu (ms)",
+  "How long one chat request may run end to end, headers plus body.": "Thời gian tối đa một yêu cầu chat được xử lý từ đầu đến cuối, gồm cả phần header và nội dung.",
+  "0 (default) means off.": "0 (mặc định) nghĩa là tắt.",
+  "This exists to reclaim a hung upstream, not to cut a slow one: reasoning models legitimately stream for many minutes, so keep this well above any real generation. A request cut by it fails with HTTP 504.": "Tùy chọn này giúp giải phóng yêu cầu khi upstream bị treo, không phải để cắt yêu cầu chậm: các mô hình suy luận có thể stream trong nhiều phút là bình thường, vì vậy hãy đặt giới hạn cao hơn đáng kể so với thời gian tạo nội dung thực tế. Yêu cầu bị ngắt do giới hạn này sẽ thất bại với HTTP 504."
 }
