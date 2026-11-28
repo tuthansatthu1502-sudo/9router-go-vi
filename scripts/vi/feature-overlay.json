@@ -1,6 +1,6 @@
 {
   "base_commit": "9763d8c6597a8f97b76c815eb348356377f6cffd",
-  "patches": ["scripts/vi/provider-quota-windows.patch", "scripts/vi/model-caps-reload.patch", "scripts/vi/model-caps-labels.patch"],
+  "patches": ["scripts/vi/provider-quota-windows.patch", "scripts/vi/model-caps-reload.patch", "scripts/vi/model-caps-labels.patch", "scripts/vi/opencode-api-selection.patch"],
   "files": [
     "internal/clientconfig/adapter.go",
     "internal/clientconfig/opencode.go",
@@ -12,7 +12,6 @@
     "internal/integration/model_test_ping_test.go",
     "internal/providers/registry_models.go",
     "internal/providers/codex_image_catalog_test.go",
-    "web/src/api/client.ts",
     "web/src/lib/models.ts",
     "web/src/lib/codex-image-models.test.ts",
     "web/src/components/CliToolsView.svelte",
