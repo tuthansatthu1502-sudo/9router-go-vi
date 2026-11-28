@@ -1,0 +1,21 @@
+diff --git a/web/src/api/types.ts b/web/src/api/types.ts
+--- a/web/src/api/types.ts
++++ b/web/src/api/types.ts
+@@ -605,5 +605,8 @@ export interface CliToolSettingsResponse {
+     hasApiKey?: boolean
+     model?: string
++    models?: string[]
++    activeModel?: string
++    subagentModel?: string
+     tiers?: Record<string, string>
+     autoCompactWindow?: string | number
+   }
+@@ -614,5 +617,8 @@ export interface CliToolSettingsApplyPayload {
+   apiKey?: string
+   model?: string
++  models?: string[]
++  activeModel?: string
++  subagentModel?: string
+   tiers?: Record<string, string>
+   autoCompactWindow?: string
+ }
