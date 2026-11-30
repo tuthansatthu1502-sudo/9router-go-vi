@@ -1,7 +1,8 @@
 diff --git a/web/src/api/types.ts b/web/src/api/types.ts
 --- a/web/src/api/types.ts
 +++ b/web/src/api/types.ts
-@@ -605,5 +605,8 @@ export interface CliToolSettingsResponse {
+@@ -620,6 +620,9 @@ export interface CliToolSettingsResponse {
+     apiKey?: string
      hasApiKey?: boolean
      model?: string
 +    models?: string[]
@@ -10,12 +11,101 @@ diff --git a/web/src/api/types.ts b/web/src/api/types.ts
      tiers?: Record<string, string>
      autoCompactWindow?: string | number
    }
-@@ -614,5 +617,8 @@ export interface CliToolSettingsApplyPayload {
+@@ -631,6 +634,8 @@ export interface CliToolSettingsApplyPayload {
    apiKey?: string
    model?: string
-+  models?: string[]
+   models?: unknown[]
 +  activeModel?: string
 +  subagentModel?: string
    tiers?: Record<string, string>
    autoCompactWindow?: string
  }
+diff --git a/web/src/components/cli-tools/CliToolConfigForm.svelte b/web/src/components/cli-tools/CliToolConfigForm.svelte
+--- a/web/src/components/cli-tools/CliToolConfigForm.svelte
++++ b/web/src/components/cli-tools/CliToolConfigForm.svelte
+@@ -15,6 +15,7 @@
+   } from 'lucide-svelte'
+   import { copyToClipboard } from '../../lib/clipboard'
+   import PiModelsEditor from './PiModelsEditor.svelte'
++  import OpenCodeModelSelection from './OpenCodeModelSelection.svelte'
+   import {
+     api,
+     type APIKey,
+@@ -57,6 +58,9 @@
+   let customApiKey = $state('')
+   let hasStoredApiKey = $state(false)
+   let model = $state('')
++  let openCodeModels = $state<string[]>([])
++  let openCodeActiveModel = $state('')
++  let openCodeSubagentModel = $state('')
+   let piModels = $state<any[]>([])
+   let piInitialEntries = $state<any[]>([])
+   // Claude Code specific
+@@ -150,6 +154,11 @@
+         }
+ 
+         model = cfg.model || ''
++        if (toolId === 'opencode') {
++          openCodeModels = cfg.models || []
++          openCodeActiveModel = cfg.activeModel || ''
++          openCodeSubagentModel = cfg.subagentModel || ''
++        }
+         if (toolId === 'pi') {
+           const prov = (cfg as any)?.providers?.['9router'] || {}
+           piInitialEntries = Array.isArray(prov?.models) ? prov.models : []
+@@ -193,6 +202,10 @@
+       message = { type: 'error', text: 'Base URL is required' }
+       return
+     }
++    if (toolId === 'opencode' && openCodeModels.length === 0) {
++      message = { type: 'error', text: 'Select at least one model for OpenCode.' }
++      return
++    }
+ 
+     applying = true
+     try {
+@@ -206,6 +219,12 @@
+       if (effectiveApiKey) {
+         payload.apiKey = effectiveApiKey
+       }
++      if (toolId === 'opencode') {
++        delete payload.model
++        payload.models = openCodeModels
++        payload.activeModel = openCodeActiveModel
++        payload.subagentModel = openCodeSubagentModel
++      }
+ 
+       if (toolId === 'claude') {
+         const tiers: Record<string, string> = {}
+@@ -267,6 +286,9 @@
+         selectedApiKey = apiKeys[0]?.key || ''
+         customApiKey = ''
+         model = ''
++        openCodeModels = []
++        openCodeActiveModel = ''
++        openCodeSubagentModel = ''
+         tierSonnet = ''
+         tierOpus = ''
+         tierHaiku = ''
+@@ -573,6 +595,13 @@
+             {/if}
+           </div>
+         </div>
++      {:else if toolId === 'opencode'}
++        <OpenCodeModelSelection
++          bind:models={openCodeModels}
++          bind:activeModel={openCodeActiveModel}
++          bind:subagentModel={openCodeSubagentModel}
++          disabled={applying || resetting}
++        />
+       {:else}
+         <!-- GENERIC CLI TOOLS MODEL SELECTOR (Codex, OpenCode, Droid, Cline, Pi, OMP...) -->
+         <div class="p-3.5 rounded-xl bg-surface-2/70 border border-border/80 space-y-2">
+@@ -625,6 +654,7 @@
+         <button
+           type="button"
+           onclick={handleApply}
++          data-testid="cli-tool-apply"
+           disabled={applying || resetting}
+           class="w-full sm:w-auto flex items-center justify-center gap-1.5 px-5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-md transition cursor-pointer disabled:opacity-50"
+         >
