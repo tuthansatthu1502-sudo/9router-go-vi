@@ -314,13 +314,12 @@ new file mode 100644
 index 0000000..e1f4465
 --- /dev/null
 +++ b/web/e2e/providerQuotaWindows.test.ts
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,48 @@
 +import { afterAll, beforeAll, expect, test } from 'bun:test'
 +import { startDashboard, type Dashboard } from './harness'
 +
 +let app: Dashboard
 +const providers = new Map<string, string>()
-+const usageRequests: string[] = []
 +beforeAll(async () => {
 +  app = await startDashboard(20486)
 +  const page = app.page
@@ -335,7 +334,6 @@ index 0000000..e1f4465
 +  // Browser fixture for vendor data; the live gateway still serves the page,
 +  // account list and dashboard APIs. No real vendor request is made.
 +  await page.route('**/api/usage/*', async (route) => {
-+    usageRequests.push(route.request().url())
 +    if (route.request().url().endsWith('/providers')) return route.continue()
 +    const id = new URL(route.request().url()).pathname.split('/').pop()!
 +    const provider = providers.get(id)
@@ -356,28 +354,10 @@ index 0000000..e1f4465
 +  const page = app.page
 +  await page.goto(app.baseURL + '/dashboard/quota')
 +  const syntheticGroup = page.locator('button[aria-expanded]').filter({ hasText: /Synthetic/i }).first()
-+  const synBefore = await syntheticGroup.getAttribute('aria-expanded')
-+  if (synBefore === 'false') await syntheticGroup.click()
++  if ((await syntheticGroup.getAttribute('aria-expanded')) === 'false') await syntheticGroup.click()
 +  const deepRelayGroup = page.locator('button[aria-expanded]').filter({ hasText: /DeepRelay/i }).first()
-+  const drBefore = await deepRelayGroup.getAttribute('aria-expanded')
-+  if (drBefore === 'false') await deepRelayGroup.click()
-+  try {
-+    await page.getByText('Search (hourly)', { exact: true }).waitFor()
-+  } catch (err) {
-+    if (process.env.E2E_SHOTS) {
-+      await page.screenshot({ path: process.env.E2E_SHOTS + '/quota-windows-fail.png', fullPage: true })
-+    }
-+    console.error('DIAG:', JSON.stringify({
-+      url: page.url(),
-+      synBefore,
-+      synAfter: await syntheticGroup.getAttribute('aria-expanded'),
-+      drBefore,
-+      drAfter: await deepRelayGroup.getAttribute('aria-expanded'),
-+      usageRequests,
-+      bodyText: (await page.locator('body').innerText()).slice(0, 1500),
-+    }))
-+    throw err
-+  }
++  if ((await deepRelayGroup.getAttribute('aria-expanded')) === 'false') await deepRelayGroup.click()
++  await page.getByText('Search (hourly)', { exact: true }).waitFor()
 +  await page.getByText(/^(Weekly|Hằng tuần)$/).waitFor()
 +  await page.getByText(/0\.25 USD/).first().waitFor()
 +  await page.getByText(/1\.25 USD/).first().waitFor()
