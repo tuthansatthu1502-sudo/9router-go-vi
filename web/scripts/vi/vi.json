@@ -3639,5 +3639,11 @@
   "image input": "nhận ảnh đầu vào",
   "reasoning": "suy luận",
   "Thinking levels": "Mức tư duy",
-  "Pi Models": "Mô hình Pi"
+  "Pi Models": "Mô hình Pi",
+  "Markdown": "Markdown",
+  "Raw": "Nguyên văn",
+  "Reply view": "Chế độ xem phản hồi",
+  "Safe whitespace cleanup": "Dọn khoảng trắng an toàn",
+  "Merges runs of blank lines and strips trailing line whitespace — fenced code blocks stay byte-identical — and drops a later system message that repeats an earlier one. Lossless formatting cleanup, so provider prompt caches still hit": "Gộp các dòng trống liên tiếp, cắt khoảng trắng cuối dòng (giữ nguyên từng byte trong khối mã) và bỏ tin nhắn hệ thống lặp lại phía sau. Dọn định dạng không mất dữ liệu nên bộ nhớ đệm prompt của nhà cung cấp vẫn khớp",
+  "Expiry First — burn soonest-resetting quota": "Expiry First — ưu tiên hạn mức sắp đặt lại"
 }

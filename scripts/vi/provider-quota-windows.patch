@@ -314,7 +314,7 @@ new file mode 100644
 index 0000000..e1f4465
 --- /dev/null
 +++ b/web/e2e/providerQuotaWindows.test.ts
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,54 @@
 +import { afterAll, beforeAll, expect, test } from 'bun:test'
 +import { startDashboard, type Dashboard } from './harness'
 +
@@ -350,13 +350,19 @@ index 0000000..e1f4465
 +}, 90_000)
 +afterAll(async () => { await app?.stop() })
 +
++async function ensureExpanded(button: ReturnType<Dashboard['page']['locator']>) {
++  await button.waitFor({ state: 'visible' })
++  for (let attempt = 0; attempt < 2 && (await button.getAttribute('aria-expanded')) !== 'true'; attempt++) {
++    await button.click()
++  }
++  expect(await button.getAttribute('aria-expanded')).toBe('true')
++}
++
 +test('quota table displays spend in USD and keeps independent Synthetic windows', async () => {
 +  const page = app.page
 +  await page.goto(app.baseURL + '/dashboard/quota')
-+  const syntheticGroup = page.locator('button[aria-expanded]').filter({ hasText: /Synthetic/i }).first()
-+  if ((await syntheticGroup.getAttribute('aria-expanded')) === 'false') await syntheticGroup.click()
-+  const deepRelayGroup = page.locator('button[aria-expanded]').filter({ hasText: /DeepRelay/i }).first()
-+  if ((await deepRelayGroup.getAttribute('aria-expanded')) === 'false') await deepRelayGroup.click()
++  await ensureExpanded(page.locator('button[aria-expanded]').filter({ hasText: /Synthetic/i }).first())
++  await ensureExpanded(page.locator('button[aria-expanded]').filter({ hasText: /DeepRelay/i }).first())
 +  await page.getByText('Search (hourly)', { exact: true }).waitFor()
 +  await page.getByText(/^(Weekly|Hằng tuần)$/).waitFor()
 +  await page.getByText(/0\.25 USD/).first().waitFor()
