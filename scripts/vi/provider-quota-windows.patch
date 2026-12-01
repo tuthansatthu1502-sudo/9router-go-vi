@@ -314,7 +314,7 @@ new file mode 100644
 index 0000000..e1f4465
 --- /dev/null
 +++ b/web/e2e/providerQuotaWindows.test.ts
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,68 @@
 +import { afterAll, beforeAll, expect, test } from 'bun:test'
 +import { startDashboard, type Dashboard } from './harness'
 +
