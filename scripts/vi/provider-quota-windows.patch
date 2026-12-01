@@ -314,18 +314,15 @@ new file mode 100644
 index 0000000..e1f4465
 --- /dev/null
 +++ b/web/e2e/providerQuotaWindows.test.ts
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,54 @@
 +import { afterAll, beforeAll, expect, test } from 'bun:test'
 +import { startDashboard, type Dashboard } from './harness'
 +
 +let app: Dashboard
 +const providers = new Map<string, string>()
-+const usageRequests: string[] = []
-+const pageErrors: string[] = []
 +beforeAll(async () => {
 +  app = await startDashboard(20486)
 +  const page = app.page
-+  page.on('pageerror', (err) => pageErrors.push(err.message))
 +  for (const provider of ['synthetic', 'deeprelay']) {
 +    const response = await page.request.post(app.baseURL + '/api/connections', { data: {
 +      provider, authType: 'apikey', name: 'e2e-' + provider, apiKey: 'test-not-real',
@@ -337,7 +334,6 @@ index 0000000..e1f4465
 +  // Browser fixture for vendor data; the live gateway still serves the page,
 +  // account list and dashboard APIs. No real vendor request is made.
 +  await page.route('**/api/usage/*', async (route) => {
-+    usageRequests.push(route.request().url())
 +    if (route.request().url().endsWith('/providers')) return route.continue()
 +    const id = new URL(route.request().url()).pathname.split('/').pop()!
 +    const provider = providers.get(id)
@@ -354,33 +350,20 @@ index 0000000..e1f4465
 +}, 90_000)
 +afterAll(async () => { await app?.stop() })
 +
++async function ensureExpanded(button: ReturnType<Dashboard['page']['locator']>) {
++  await button.waitFor({ state: 'visible' })
++  for (let attempt = 0; attempt < 2 && (await button.getAttribute('aria-expanded')) !== 'true'; attempt++) {
++    await button.click()
++  }
++  expect(await button.getAttribute('aria-expanded')).toBe('true')
++}
++
 +test('quota table displays spend in USD and keeps independent Synthetic windows', async () => {
 +  const page = app.page
 +  await page.goto(app.baseURL + '/dashboard/quota')
-+  const syntheticGroup = page.locator('button[aria-expanded]').filter({ hasText: /Synthetic/i }).first()
-+  const synBefore = await syntheticGroup.getAttribute('aria-expanded')
-+  if (synBefore === 'false') await syntheticGroup.click()
-+  const deepRelayGroup = page.locator('button[aria-expanded]').filter({ hasText: /DeepRelay/i }).first()
-+  const drBefore = await deepRelayGroup.getAttribute('aria-expanded')
-+  if (drBefore === 'false') await deepRelayGroup.click()
-+  try {
-+    await page.getByText('Search (hourly)', { exact: true }).waitFor()
-+  } catch (err) {
-+    if (process.env.E2E_SHOTS) {
-+      await page.screenshot({ path: process.env.E2E_SHOTS + '/quota-windows-fail.png', fullPage: true })
-+    }
-+    console.error('DIAG:', JSON.stringify({
-+      url: page.url(),
-+      synBefore,
-+      synAfter: await syntheticGroup.getAttribute('aria-expanded'),
-+      drBefore,
-+      drAfter: await deepRelayGroup.getAttribute('aria-expanded'),
-+      usageRequests,
-+      pageErrors,
-+      bodyText: (await page.locator('body').innerText()).slice(0, 1500),
-+    }))
-+    throw err
-+  }
++  await ensureExpanded(page.locator('button[aria-expanded]').filter({ hasText: /Synthetic/i }).first())
++  await ensureExpanded(page.locator('button[aria-expanded]').filter({ hasText: /DeepRelay/i }).first())
++  await page.getByText('Search (hourly)', { exact: true }).waitFor()
 +  await page.getByText(/^(Weekly|Hằng tuần)$/).waitFor()
 +  await page.getByText(/0\.25 USD/).first().waitFor()
 +  await page.getByText(/1\.25 USD/).first().waitFor()
