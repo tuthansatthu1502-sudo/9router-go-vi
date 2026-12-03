@@ -1,0 +1,198 @@
+diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/media/cli_tool_settings.go
+--- a/internal/handlers/media/cli_tool_settings.go
++++ b/internal/handlers/media/cli_tool_settings.go
+@@ -3,10 +3,12 @@
+ import (
+ 	"context"
+ 	"errors"
++	"net"
+ 	"net/http"
+ 	"os"
+ 	"os/exec"
+ 	"strings"
++	"time"
+ 
+ 	json "encoding/json/v2"
+ 
+@@ -34,6 +36,9 @@
+ 	BaseURL           string            `json:"baseUrl"`
+ 	APIKey            string            `json:"apiKey"`
+ 	Model             string            `json:"model"`
++	Models            []string          `json:"models"`
++	ActiveModel       *string           `json:"activeModel"`
++	SubagentModel     string            `json:"subagentModel"`
+ 	Tiers             map[string]string `json:"tiers"`
+ 	AutoCompactWindow string            `json:"autoCompactWindow"`
+ }
+@@ -169,6 +174,12 @@
+ 	}
+ 	if len(current) > 0 {
+ 		resp["currentConfig"] = current
++		if adapter.ID() == "opencode" {
++			resp["opencode"] = map[string]any{
++				"models": current["models"], "activeModel": current["activeModel"],
++				"baseURL": current["baseUrl"],
++			}
++		}
+ 	}
+ 	handlerutil.WriteJSON(w, http.StatusOK, resp)
+ }
+@@ -213,14 +224,42 @@
+ 		BaseURL:           baseURL,
+ 		APIKey:            resolveCLIKey(h.repo, req.APIKey, nil),
+ 		Model:             strings.TrimSpace(req.Model),
++		Models:            req.Models,
++		ActiveModel:       req.ActiveModel,
++		SubagentModel:     strings.TrimSpace(req.SubagentModel),
+ 		Tiers:             req.Tiers,
+ 		AutoCompactWindow: strings.TrimSpace(req.AutoCompactWindow),
+ 	}
+-	h.attachModelLimits(r.Context(), &opts, opts.Model, req.Tiers["fable"], req.Tiers["opus"], req.Tiers["sonnet"], req.Tiers["haiku"])
++	models := []string{opts.Model, req.Tiers["fable"], req.Tiers["opus"], req.Tiers["sonnet"], req.Tiers["haiku"]}
++	if adapter.ID() == "opencode" {
++		// An omitted key keeps the saved OpenCode credential during model edits.
++		if strings.TrimSpace(req.APIKey) == "" {
++			current, _ := adapter.(clientconfig.CurrentConfigReader).Current(opts)
++			if current["hasApiKey"] == true {
++				opts.APIKey = ""
++			}
++		}
++		if req.Models != nil && len(req.Models) == 0 {
++			handlerutil.WriteJSONError(w, http.StatusBadRequest, "at least one model is required")
++			return
++		}
++		models = append(models, req.Models...)
++		for i, model := range models {
++			models[i] = strings.TrimPrefix(strings.TrimSpace(model), "9router/")
++		}
++	}
++	h.attachModelLimits(r.Context(), &opts, models...)
+ 	result, err := adapter.Apply(opts)
+ 	if err != nil {
++		if errors.Is(err, clientconfig.ErrUnsupportedStructure) {
++			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
++			return
++		}
+ 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+ 		return
++	}
++	if adapter.ID() == "opencode" && result.Changed {
++		reloadOpenCodeServer(r.Context(), opts)
+ 	}
+ 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
+ 		"success": true,
+@@ -264,6 +303,9 @@
+ 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+ 		return
+ 	}
++	if adapter.ID() == "opencode" && result.Changed {
++		reloadOpenCodeServer(r.Context(), opts)
++	}
+ 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
+ 		"success": true,
+ 		"tool":    adapter.ID(),
+@@ -271,6 +313,29 @@
+ 		"backups": result.Backups,
+ 		"message": "Settings reset",
+ 	})
++}
++
++// reloadOpenCodeServer asks a running local OpenCode daemon to reload its
++// configuration after opencode.json changes on disk.
++func reloadOpenCodeServer(ctx context.Context, opts clientconfig.Options) {
++	if opts.Home != "" {
++		return
++	}
++	if home := strings.TrimSpace(os.Getenv("HOME")); home == "" || strings.HasPrefix(home, os.TempDir()) {
++		return
++	}
++	bin, err := exec.LookPath("opencode")
++	if err != nil {
++		return
++	}
++	conn, err := net.DialTimeout("tcp", "127.0.0.1:4096", 200*time.Millisecond)
++	if err != nil {
++		return
++	}
++	_ = conn.Close()
++	reloadCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
++	defer cancel()
++	_ = exec.CommandContext(reloadCtx, bin, "reload", "--server", "http://127.0.0.1:4096").Run()
+ }
+ 
+ // optionsFromQuery builds the read-only options GET needs: a caller may point
+diff --git a/internal/handlers/media/opencode_selection_test.go b/internal/handlers/media/opencode_selection_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/handlers/media/opencode_selection_test.go
+@@ -0,0 +1,58 @@
++package media
++
++import (
++	json "encoding/json/v2"
++	"net/http"
++	"net/http/httptest"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++)
++
++func TestOpenCodeSettingsMultiModelRoundTrip(t *testing.T) {
++	home := t.TempDir()
++	t.Setenv("HOME", home)
++	t.Setenv("USERPROFILE", home)
++	t.Setenv("XDG_CONFIG_HOME", "")
++	handler := NewCLIToolHandler(nil, piTestRepo(t))
++	post := func(body string, wantStatus int) {
++		t.Helper()
++		rec := httptest.NewRecorder()
++		handler.HandleCLIToolPost(rec, httptest.NewRequest(http.MethodPost, "/api/cli-tools/opencode-settings", strings.NewReader(body)))
++		if rec.Code != wantStatus {
++			t.Fatalf("POST = %d, want %d: %s", rec.Code, wantStatus, rec.Body.String())
++		}
++	}
++	post(`{"baseUrl":"http://localhost:20128","apiKey":"do-not-expose","models":["ag/model-a","oc/model-b"],"activeModel":"oc/model-b","subagentModel":"ag/model-a"}`, http.StatusOK)
++	post(`{"baseUrl":"http://localhost:20128","models":["ag/model-a","custom/model-c"],"activeModel":""}`, http.StatusOK)
++	rec := httptest.NewRecorder()
++	handler.HandleCLIToolGet(rec, httptest.NewRequest(http.MethodGet, "/api/cli-tools/opencode-settings", nil))
++	if rec.Code != http.StatusOK {
++		t.Fatalf("GET = %d: %s", rec.Code, rec.Body.String())
++	}
++	var response struct {
++		CurrentConfig struct {
++			Models        []string `json:"models"`
++			ActiveModel   string   `json:"activeModel"`
++			SubagentModel string   `json:"subagentModel"`
++			HasAPIKey     bool     `json:"hasApiKey"`
++		} `json:"currentConfig"`
++	}
++	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
++		t.Fatal(err)
++	}
++	if len(response.CurrentConfig.Models) != 2 || response.CurrentConfig.Models[0] != "ag/model-a" || response.CurrentConfig.Models[1] != "custom/model-c" || response.CurrentConfig.ActiveModel != "" || !response.CurrentConfig.HasAPIKey {
++		t.Fatalf("read-back = %+v", response)
++	}
++	if strings.Contains(rec.Body.String(), "do-not-expose") {
++		t.Error("GET leaked the saved key")
++	}
++	stored, err := os.ReadFile(filepath.Join(home, ".config", "opencode", "opencode.json"))
++	if err != nil || !strings.Contains(string(stored), "do-not-expose") {
++		t.Fatalf("omitting the API key erased the credential: %v", err)
++	}
++	post(`{"baseUrl":"http://localhost","models":[]}`, http.StatusBadRequest)
++	post(`{"baseUrl":"http://localhost","models":[" "]}`, http.StatusBadRequest)
++	post(`{"baseUrl":"http://localhost"}`, http.StatusBadRequest)
++}
+diff --git a/internal/handlers/media/cli_tool_settings_test.go b/internal/handlers/media/cli_tool_settings_test.go
+--- a/internal/handlers/media/cli_tool_settings_test.go
++++ b/internal/handlers/media/cli_tool_settings_test.go
+@@ -396,7 +396,7 @@
+ 		want string
+ 	}{
+ 		{name: "crush writes the active key", id: "crush", body: `{"baseUrl":"http://x"}`, want: "sk-active"},
+-		{name: "opencode writes the active key", id: "opencode", body: `{"baseUrl":"http://x"}`, want: "sk-active"},
++		{name: "opencode writes the active key", id: "opencode", body: `{"baseUrl":"http://x","models":["oc/model-a"]}`, want: "sk-active"},
+ 		{name: "kilo writes the active key", id: "kilo", body: `{"baseUrl":"http://x"}`, want: "sk-active"},
+ 		{name: "the placeholder is replaced", id: "crush", body: `{"baseUrl":"http://x","apiKey":"sk_9router"}`, want: "sk-active"},
+ 		{name: "a caller key wins", id: "crush", body: `{"baseUrl":"http://x","apiKey":"sk-caller"}`, want: "sk-caller"},
