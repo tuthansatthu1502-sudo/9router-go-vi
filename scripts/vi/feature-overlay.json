@@ -5,7 +5,8 @@
     "scripts/vi/model-caps-reload.patch",
     "scripts/vi/model-caps-labels.patch",
     "scripts/vi/opencode-api-selection.patch",
-    "scripts/vi/opencode-settings.patch"
+    "scripts/vi/opencode-settings.patch",
+    "scripts/vi/free-pi-test-isolation.patch"
   ],
   "files": [
     "internal/clientconfig/adapter.go",

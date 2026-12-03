@@ -1,0 +1,12 @@
+diff --git a/internal/proxy/executor/free_pi_test.go b/internal/proxy/executor/free_pi_test.go
+--- a/internal/proxy/executor/free_pi_test.go
++++ b/internal/proxy/executor/free_pi_test.go
+@@ -119,6 +119,8 @@
+ // --- P2: transport contract ----------------------------------------------
+ 
+ func TestFreePiForward_SendsSessionHeadersAndLeavesBodyAlone(t *testing.T) {
++	version := providers.FreePiClientVersion
++	versionStub(t, `{"min":"`+version+`","latest":"`+version+`"}`)
+ 	var gotHeaders http.Header
+ 	var gotBody []byte
+ 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
