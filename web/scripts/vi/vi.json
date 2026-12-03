@@ -3645,5 +3645,19 @@
   "Reply view": "Chế độ xem phản hồi",
   "Safe whitespace cleanup": "Dọn khoảng trắng an toàn",
   "Merges runs of blank lines and strips trailing line whitespace — fenced code blocks stay byte-identical — and drops a later system message that repeats an earlier one. Lossless formatting cleanup, so provider prompt caches still hit": "Gộp các dòng trống liên tiếp, cắt khoảng trắng cuối dòng (giữ nguyên từng byte trong khối mã) và bỏ tin nhắn hệ thống lặp lại phía sau. Dọn định dạng không mất dữ liệu nên bộ nhớ đệm prompt của nhà cung cấp vẫn khớp",
-  "Expiry First — burn soonest-resetting quota": "Expiry First — ưu tiên hạn mức sắp đặt lại"
+  "Expiry First — burn soonest-resetting quota": "Expiry First — ưu tiên hạn mức sắp đặt lại",
+  "Codex plan order": "Thứ tự ưu tiên gói Codex",
+  "Rank eligible Codex connections by the tier order below before the manual priority order.": "Xếp các kết nối Codex đủ điều kiện theo thứ tự gói bên dưới, rồi mới xét thứ tự ưu tiên thủ công.",
+  "Off (default) changes nothing.": "Khi tắt (mặc định), giữ cách chọn kết nối hiện tại.",
+  "While on, it replaces the rotation strategy for Codex: tier order instead of round-robin spread. Explicit pins and session affinity still win, and stored priorities are never rewritten.": "Khi bật, Codex chọn kết nối theo thứ tự gói thay cho cơ chế luân phiên. Kết nối được chỉ định và kết nối gắn với phiên vẫn được ưu tiên cao hơn. Thứ tự ưu tiên đã lưu được giữ nguyên.",
+  "Codex tier order (most preferred first)": "Thứ tự gói Codex (ưu tiên cao nhất trước)",
+  "pro, plus, free": "pro, plus, free",
+  "Comma-separated tiers, most preferred first. Known tiers:": "Các gói cách nhau bằng dấu phẩy, ưu tiên cao nhất trước. Các gói được hỗ trợ:",
+  "for accounts whose own stored plan says so. Tiers you leave out stay eligible and rank after the listed ones, in manual order.": "cho tài khoản có thông tin gói đã lưu tương ứng. Các gói bị bỏ qua vẫn có thể được chọn và được xếp sau các gói đã liệt kê, theo thứ tự thủ công.",
+  "Auto-import from this host": "Tự động nhập từ máy này",
+  "Auto-import failed. Run 'commandcode login' in a terminal on this host first.": "Tự động nhập thất bại. Hãy chạy 'commandcode login' trong terminal trên máy này trước.",
+  "Key found in ~/.commandcode/auth.json and filled in above — save the connection.": "Đã tìm thấy khóa trong ~/.commandcode/auth.json và điền vào bên trên. Hãy lưu kết nối.",
+  "Reads the Command Code CLI credential from ~/.commandcode/auth.json on the machine running the gateway.": "Đọc thông tin xác thực Command Code CLI từ ~/.commandcode/auth.json trên máy chạy gateway.",
+  "ChatGPT plan this connection is seated on": "Gói ChatGPT của kết nối này",
+  "Ultra Lite": "Ultra Lite"
 }

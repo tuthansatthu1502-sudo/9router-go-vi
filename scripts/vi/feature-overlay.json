@@ -1,13 +1,18 @@
 {
   "base_commit": "9763d8c6597a8f97b76c815eb348356377f6cffd",
-  "patches": ["scripts/vi/provider-quota-windows.patch", "scripts/vi/model-caps-reload.patch", "scripts/vi/model-caps-labels.patch", "scripts/vi/opencode-api-selection.patch"],
+  "patches": [
+    "scripts/vi/provider-quota-windows.patch",
+    "scripts/vi/model-caps-reload.patch",
+    "scripts/vi/model-caps-labels.patch",
+    "scripts/vi/opencode-api-selection.patch",
+    "scripts/vi/opencode-settings.patch",
+    "scripts/vi/free-pi-test-isolation.patch"
+  ],
   "files": [
     "internal/clientconfig/adapter.go",
     "internal/clientconfig/opencode.go",
     "internal/clientconfig/opencode_document.go",
     "internal/clientconfig/opencode_selection_test.go",
-    "internal/handlers/media/cli_tool_settings.go",
-    "internal/handlers/media/opencode_selection_test.go",
     "internal/handlers/media/model_test_ping.go",
     "internal/integration/model_test_ping_test.go",
     "internal/providers/registry_models.go",
@@ -24,6 +29,7 @@
     ".changes/3-vi-description-coverage.md",
     ".changes/4-vi-custom-model-llm-probe.md",
     ".changes/10-vi-provider-quota-windows.md",
-    ".changes/11-vi-1.9.17.md"
+    ".changes/11-vi-1.9.17.md",
+    ".changes/17-vi-1.9.18-exp.7.md"
   ]
 }
