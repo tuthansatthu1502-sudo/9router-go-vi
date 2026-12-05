@@ -228,9 +228,9 @@ async function run(binary, locale, port) {
           await verifyReleaseUi(page, origin)
           await verifyStableReleaseUi(page, origin)
           await page.goto(origin + '/dashboard/models', { waitUntil: 'load' })
-          await page.getByRole('searchbox', { name: 'Tìm model', exact: true }).waitFor()
-          await page.getByRole('navigation', { name: 'Nguồn cung cấp model', exact: true }).waitFor()
-          await page.getByRole('button', { name: 'Tải lại danh mục model', exact: true }).waitFor()
+          await page.getByRole('textbox', { name: 'Tìm model', exact: true }).waitFor()
+          await page.getByRole('listbox', { name: 'Nguồn cung cấp model', exact: true }).waitFor()
+          await page.getByTitle('Tải lại danh mục model', { exact: true }).waitFor()
           await page.screenshot({ path: path.join(reportDir, 'vi-models-publishers.png'), fullPage: true })
         }
         // Seed three gateway combos, select only two, and exercise the real
