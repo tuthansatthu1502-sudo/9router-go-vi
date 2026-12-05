@@ -115,6 +115,7 @@ jobs:
           cp ../scripts/vi/smoke.mjs scripts/vi/smoke.mjs
           bun scripts/vi/smoke.mjs
           E2E_GATEWAY_BINARY="$PWD/../9router-go-linux-amd64" E2E_SHOTS="$PWD/vi-report" bun test e2e/providerQuotaWindows.test.ts
+          E2E_GATEWAY_BINARY="$PWD/../9router-go-en" E2E_SHOTS="$PWD/vi-report" bun test e2e/modelsVisibility.test.ts
       - name: Package verified build
         if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
@@ -161,4 +162,8 @@ jobs:
               sleep 5
             done
           done
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          if [ "$(gh repo view "$GITHUB_REPOSITORY" --json isPrivate --jq .isPrivate)" = "true" ]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          else
+            echo "Repository is public; keeping the tested release as a private draft."
+          fi

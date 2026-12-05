@@ -37,11 +37,18 @@ index 9f68ada..418be8e 100644
  }
  
  // TestFetchDeepRelayUsage_BalanceIsCreditRow covers the documented balance
-diff --git a/internal/handlers/dashboard/usage_providers.go b/internal/handlers/dashboard/usage_providers.go
-index 51ca50e..4eb12ca 100644
---- a/internal/handlers/dashboard/usage_providers.go
-+++ b/internal/handlers/dashboard/usage_providers.go
-@@ -594,6 +594,7 @@ func fetchDeepseekUsage(ctx context.Context, apiKey string) usageResult {
+diff --git a/internal/handlers/dashboard/usage_deepseek.go b/internal/handlers/dashboard/usage_deepseek.go
+--- a/internal/handlers/dashboard/usage_deepseek.go
++++ b/internal/handlers/dashboard/usage_deepseek.go
+@@ -4,6 +4,7 @@ import (
+ 	"context"
+ 	"fmt"
+ 	"math"
+ 	"net/http"
+ 	"strings"
++	"time"
+ )
+@@ -81,6 +82,7 @@
  // remaining credit in both cents and dollars; the dashboard renders it as a
  // credit balance, not a percentage, because there is no spend cap to divide by.
  var deeprelayBalanceURL = "https://api.deeprelay.ai/v1/billing/balance"
@@ -85,7 +92,7 @@ index 51ca50e..4eb12ca 100644
  }
  
  func firstNonEmptyAny(vals ...any) any {
-@@ -673,29 +688,7 @@ func fetchSyntheticUsage(ctx context.Context, apiKey string) usageResult {
+@@ -160,27 +176,5 @@ func fetchSyntheticUsage(ctx context.Context, apiKey string) usageResult {
  	if data == nil {
  		return usageResult{plan: "Synthetic", message: "Synthetic returned no subscription quota."}
  	}
@@ -114,8 +121,6 @@ index 51ca50e..4eb12ca 100644
 -	}}
 +	return syntheticQuotaWindows(data)
  }
- 
- // ---------- groq: rate-limit headers on GET /openai/v1/models ----------
 diff --git a/internal/handlers/dashboard/usage_quota_buckets.go b/internal/handlers/dashboard/usage_quota_buckets.go
 new file mode 100644
 index 0000000..123ed30

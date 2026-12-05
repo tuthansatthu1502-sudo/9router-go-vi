@@ -1,12 +1,13 @@
 diff --git a/internal/proxy/executor/free_pi_test.go b/internal/proxy/executor/free_pi_test.go
 --- a/internal/proxy/executor/free_pi_test.go
 +++ b/internal/proxy/executor/free_pi_test.go
-@@ -119,6 +119,8 @@
- // --- P2: transport contract ----------------------------------------------
- 
- func TestFreePiForward_SendsSessionHeadersAndLeavesBodyAlone(t *testing.T) {
+@@ -123,7 +123,8 @@ func TestFreePiForward_SendsSessionHeadersAndLeavesBodyAlone(t *testing.T) {
+ 	// the resolver dials the real /client-version and the assertion tracks
+ 	// whatever npm published that morning — a unit test would fail offline and
+ 	// silently change meaning online (AGENTS.md §5.C).
+-	versionStub(t, `{"min":"0.6.28","latest":"0.6.28"}`)
 +	version := providers.FreePiClientVersion
 +	versionStub(t, `{"min":"`+version+`","latest":"`+version+`"}`)
+ 
  	var gotHeaders http.Header
  	var gotBody []byte
- 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
