@@ -3701,5 +3701,10 @@
   "hidden": "đã ẩn",
   "Model publishers": "Nguồn cung cấp model",
   "published,": "được liệt kê,",
-  "off": "đã tắt"
+  "off": "đã tắt",
+  "Tool output": "Kết quả công cụ",
+  "(lw-xiong)": "(lw-xiong)",
+  "Context & prompt": "Ngữ cảnh và prompt",
+  "Caching": "Bộ nhớ đệm",
+  "General": "Chung"
 }
