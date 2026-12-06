@@ -119,7 +119,11 @@ def main():
     if options.release_tag:
         if not options.release_tag.startswith('vi-') or '/' in options.release_tag:
             raise RuntimeError('Tag phát hành Việt hóa không hợp lệ')
-        releases = [json.loads(command(['gh', 'api', f'repos/{repo}/releases/tags/{options.release_tag}']))]
+        # Draft releases are visible in the authenticated list, not by-tag.
+        releases = json.loads(command(['gh', 'api', f'repos/{repo}/releases?per_page=100']))
+        releases = [release for release in releases if release['tag_name'] == options.release_tag]
+        if not releases:
+            raise RuntimeError('Không tìm thấy release đã xác minh trong tài khoản hiện tại')
     else:
         releases = json.loads(command(['gh', 'api', f'repos/{repo}/releases?per_page=30']))
         releases = [r for r in releases if not r['draft'] and r['tag_name'].startswith('vi-')]

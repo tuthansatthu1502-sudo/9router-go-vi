@@ -16,7 +16,7 @@ spec.loader.exec_module(installer)
 
 
 class ReleaseValidationTests(unittest.TestCase):
-    def run_case(self, mutate=None, check=False, release_tag=None):
+    def run_case(self, mutate=None, check=False, release_tag=None, releases=None):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             config = root / 'config.json'
@@ -37,9 +37,10 @@ class ReleaseValidationTests(unittest.TestCase):
                 (dest / '9router-go-linux-amd64').write_bytes(binary)
                 (dest / 'SHA256SUMS.txt').write_text(digest + '  9router-go-linux-amd64\n')
 
-            releases = [{'tag_name': 'vi-test-r1', 'draft': False, 'published_at': '2026-11-19T00:00:00Z'}]
+            if releases is None:
+                releases = [{'tag_name': 'vi-test-r1', 'draft': False, 'published_at': '2026-11-19T00:00:00Z'}]
             with mock.patch.object(installer, 'CONFIG', config), \
-                 mock.patch.object(installer, 'command', return_value=json.dumps(releases[0] if release_tag else releases)), \
+                 mock.patch.object(installer, 'command', return_value=json.dumps(releases)), \
                  mock.patch.object(installer.subprocess, 'run', side_effect=download), \
                  mock.patch.object(installer, 'privileged') as privileged, \
                  mock.patch.dict(os.environ), \
@@ -74,6 +75,17 @@ class ReleaseValidationTests(unittest.TestCase):
         self.run_case(check=True, release_tag='vi-test-r1')
         with self.assertRaisesRegex(RuntimeError, 'kiểm thử'):
             self.run_case(lambda m: m.update(checks=[]), check=True, release_tag='vi-test-r1')
+
+    def test_explicit_draft_is_selected_among_other_releases(self):
+        self.run_case(check=True, release_tag='vi-test-r1', releases=[
+            {'tag_name': 'vi-other-r2', 'draft': False, 'published_at': '2026-12-06T00:00:00Z'},
+            {'tag_name': 'vi-test-r1', 'draft': True, 'published_at': None,
+             'created_at': '2026-12-05T00:00:00Z'},
+        ])
+
+    def test_missing_explicit_release_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, 'Không tìm thấy release'):
+            self.run_case(check=True, release_tag='vi-missing-r1')
 
 
 class LongboxRestartTests(unittest.TestCase):
