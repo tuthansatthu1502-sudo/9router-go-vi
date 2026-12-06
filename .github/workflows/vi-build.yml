@@ -100,6 +100,7 @@ jobs:
           find dist -type f -printf '%s %p\n' | sort -rn | head -8 > ../vi-largest-assets.txt
           cd ..
           go build -trimpath -ldflags="-s -w -X 9router/proxy/internal/updater.CurrentVersion=${BUILD_VERSION} -X 9router/proxy/internal/updater.DefaultUpdateURL= -X 9router/proxy/internal/updater.DefaultGitHubRepo=" -o 9router-go-linux-amd64 ./cmd/9router-go/
+          GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w -X 9router/proxy/internal/updater.CurrentVersion=${BUILD_VERSION} -X 9router/proxy/internal/updater.DefaultUpdateURL= -X 9router/proxy/internal/updater.DefaultGitHubRepo=" -o 9router-go-linux-arm64 ./cmd/9router-go/
       - name: Go unit and real-router integration tests
         if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
@@ -147,6 +148,7 @@ jobs:
             vi-source/vi-*.txt
             vi-source/vi-notes.md
             vi-source/9router-go-linux-amd64
+            vi-source/9router-go-linux-arm64
             vi-source/SHA256SUMS.txt
           retention-days: 14
       - name: Publish private tested distribution
