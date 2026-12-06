@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import sqlite3
 import subprocess
 import tempfile
@@ -15,6 +16,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 CONFIG = Path('/etc/9router-go-vi.json')
+LONGBOX_RUN = Path('/var/run/longbox')
+PROC = Path('/proc')
+GATEWAY = Path('/usr/local/lib/9router-go-vi/9router-go')
 REQUIRED_CHECKS = {'catalogue', 'interpolation', 'frontend-tests', 'svelte-ratchet',
                    'english-build', 'vietnamese-build', 'go-tests', 'integration', 'browser-smoke'}
 
@@ -43,11 +47,53 @@ def wait_healthy(port, seconds=40):
     return False
 
 
+def longbox_pid():
+    """Accept only the gateway child owned by its existing longbox supervisor."""
+    try:
+        pid = int((LONGBOX_RUN / '9router-go.pid').read_text())
+        parent = int((LONGBOX_RUN / '9router-go.supervisor.pid').read_text())
+        status = (PROC / str(pid) / 'status').read_text()
+        executable = os.readlink(PROC / str(pid) / 'exe').removesuffix(' (deleted)')
+        args = (PROC / str(parent) / 'cmdline').read_bytes().split(b'\0')
+    except (FileNotFoundError, ProcessLookupError):
+        return None
+    ppid = next(line.split(':', 1)[1].strip() for line in status.splitlines() if line.startswith('PPid:'))
+    expected = [b'/usr/local/bin/longbox-supervise', b'9router-go']
+    if pid <= 1 or parent <= 1 or ppid != str(parent) or executable != str(GATEWAY) \
+            or args[1:3] != expected or str(GATEWAY).encode() not in args[3:]:
+        raise RuntimeError('Không xác minh được tiến trình 9Router của longbox-supervise')
+    return pid
+
+
+def check_restart(service):
+    if shutil.which('systemctl'):
+        return
+    if service != '9router-go.service' or longbox_pid() is None:
+        raise RuntimeError('Không tìm thấy bộ giám sát 9Router đang chạy')
+
+
+def restart_gateway(service):
+    if shutil.which('systemctl'):
+        privileged(['systemctl', 'restart', service])
+        return
+    check_restart(service)
+    previous = longbox_pid()
+    os.kill(previous, signal.SIGTERM)
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        current = longbox_pid()
+        if current is not None and current != previous:
+            return
+        time.sleep(0.2)
+    raise RuntimeError('longbox-supervise chưa khởi động lại 9Router')
+
+
 def main():
     parser = argparse.ArgumentParser(description='Cập nhật 9router-go kèm bản Việt hóa đã kiểm thử')
     parser.add_argument('--check', action='store_true', help='Chỉ kiểm tra, không cài đặt')
     parser.add_argument('--request-build', action='store_true', help='Yêu cầu Actions kiểm tra và build bản upstream mới nhất')
     parser.add_argument('--version', action='store_true', help='Hiện phiên bản Việt hóa đang cài')
+    parser.add_argument('--release-tag', help='Cài đúng release đã xác minh, kể cả bản nháp riêng tư')
     options = parser.parse_args()
     config = json.loads(CONFIG.read_text())
     repo, service, port = config['repository'], config['service'], config['port']
@@ -70,12 +116,23 @@ def main():
     if options.request_build:
         subprocess.run(['gh', 'workflow', 'run', 'vi-build.yml', '--repo', repo, '--ref', 'main'], check=True)
         print('Đã yêu cầu GitHub Actions build bản mới kèm tiếng Việt. Chỉ bản vượt kiểm thử mới được cài.')
-    releases = json.loads(command(['gh', 'api', f'repos/{repo}/releases?per_page=30']))
-    releases = [r for r in releases if not r['draft'] and r['tag_name'].startswith('vi-')]
+    if options.release_tag:
+        if not options.release_tag.startswith('vi-') or '/' in options.release_tag:
+            raise RuntimeError('Tag phát hành Việt hóa không hợp lệ')
+        # Draft releases are visible in the authenticated list, not by-tag.
+        releases = json.loads(command(['gh', 'api', f'repos/{repo}/releases?per_page=100']))
+        releases = [release for release in releases if release['tag_name'] == options.release_tag]
+        if not releases:
+            raise RuntimeError('Không tìm thấy release đã xác minh trong tài khoản hiện tại')
+    else:
+        releases = json.loads(command(['gh', 'api', f'repos/{repo}/releases?per_page=30']))
+        releases = [r for r in releases if not r['draft'] and r['tag_name'].startswith('vi-')]
     if not releases:
         print('Chưa có bản Việt hóa đã kiểm thử để cài; giữ nguyên bản hiện tại.')
         return
-    latest = max(releases, key=lambda r: r['published_at'])
+    latest = max(releases, key=lambda r: r.get('published_at') or r.get('created_at', ''))
+    if options.release_tag and latest['tag_name'] != options.release_tag:
+        raise RuntimeError('Release không khớp tag được yêu cầu')
     installed = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
     if installed.get('release_tag') == latest['tag_name']:
         print('Đang dùng bản Việt hóa đã kiểm thử mới nhất: ' + latest['tag_name'])
@@ -102,6 +159,7 @@ def main():
             return
         if not healthy(port):
             raise RuntimeError('Dịch vụ hiện tại chưa khỏe; dừng cập nhật để kiểm tra trước')
+        check_restart(service)
         stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
         backup = state / 'backups' / stamp
         backup.mkdir(parents=True, mode=0o700)
@@ -129,7 +187,7 @@ def main():
         privileged(['install', '-m', '0755', str(wrapper), '/usr/local/bin/9router-go.new'])
         privileged(['mv', '/usr/local/bin/9router-go.new', '/usr/local/bin/9router-go'])
         try:
-            privileged(['systemctl', 'restart', service])
+            restart_gateway(service)
             if not wait_healthy(port):
                 raise RuntimeError('Bản mới không vượt qua kiểm tra sức khỏe')
             version = command([str(real_binary), 'version'])
@@ -139,7 +197,9 @@ def main():
             privileged(['install', '-m', '0755', str(backup / '9router-go'), str(real_binary) + '.rollback'])
             privileged(['mv', str(real_binary) + '.rollback', str(real_binary)])
             privileged(['install', '-m', '0755', str(backup / 'launcher'), '/usr/local/bin/9router-go'])
-            privileged(['systemctl', 'restart', service])
+            restart_gateway(service)
+            if not wait_healthy(port):
+                raise RuntimeError('Đã khôi phục binary nhưng dịch vụ chưa khỏe')
             print('Bản mới có lỗi; đã khôi phục binary và lệnh khởi chạy trước đó. Bản sao SQLite được giữ riêng, chưa ghi đè dữ liệu đang dùng.')
             raise
         privileged(['install', '-m', '0644', str(download / 'vi-build.json'), str(manifest_path)])

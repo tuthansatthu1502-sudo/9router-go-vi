@@ -1,7 +1,7 @@
-diff --git a/web/src/api/types.ts b/web/src/api/types.ts
---- a/web/src/api/types.ts
-+++ b/web/src/api/types.ts
-@@ -620,6 +620,9 @@ export interface CliToolSettingsResponse {
+diff --git a/web/src/api/types_cli.ts b/web/src/api/types_cli.ts
+--- a/web/src/api/types_cli.ts
++++ b/web/src/api/types_cli.ts
+@@ -10,6 +10,9 @@ export interface CliToolSettingsResponse {
      apiKey?: string
      hasApiKey?: boolean
      model?: string
@@ -11,7 +11,7 @@ diff --git a/web/src/api/types.ts b/web/src/api/types.ts
      tiers?: Record<string, string>
      autoCompactWindow?: string | number
    }
-@@ -631,6 +634,8 @@ export interface CliToolSettingsApplyPayload {
+@@ -21,6 +24,8 @@ export interface CliToolSettingsApplyPayload {
    apiKey?: string
    model?: string
    models?: unknown[]
