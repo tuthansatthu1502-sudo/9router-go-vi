@@ -1,6 +1,8 @@
 {
   "AutoClaw": "AutoClaw",
   "Account credits": "Tín dụng tài khoản",
+  "Forced tool choice": "Bắt buộc chọn công cụ",
+  "Accepts forced/hosted tool_choice pins": "Chấp nhận chỉ định công cụ bắt buộc hoặc công cụ do máy chủ lưu trữ",
   "Local": "Cục bộ",
   "Cancel": "Hủy",
   "Delete": "Xóa",
