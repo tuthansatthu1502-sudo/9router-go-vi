@@ -16,7 +16,7 @@ spec.loader.exec_module(installer)
 
 
 class ReleaseValidationTests(unittest.TestCase):
-    def run_case(self, mutate=None, check=False, release_tag=None, releases=None):
+    def run_case(self, mutate=None, check=False, release_tag=None, releases=None, arch='x86_64'):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             config = root / 'config.json'
@@ -25,7 +25,9 @@ class ReleaseValidationTests(unittest.TestCase):
                                           'state_dir': str(root / 'state'), 'data_dir': str(root / 'data')}))
             binary = b'not an executable, never run by this test'
             digest = hashlib.sha256(binary).hexdigest()
+            asset = '9router-go-linux-' + ('arm64' if arch == 'aarch64' else 'amd64')
             manifest = {'locale': 'vi', 'release_tag': 'vi-test-r1', 'sha256': digest,
+                        'binaries': {asset: digest},
                         'checks': sorted(installer.REQUIRED_CHECKS)}
             if mutate:
                 mutate(manifest)
@@ -34,12 +36,14 @@ class ReleaseValidationTests(unittest.TestCase):
                 self.assertEqual(args[:3], ['gh', 'release', 'download'])
                 dest = Path(args[args.index('--dir') + 1])
                 (dest / 'vi-build.json').write_text(json.dumps(manifest))
-                (dest / '9router-go-linux-amd64').write_bytes(binary)
-                (dest / 'SHA256SUMS.txt').write_text(digest + '  9router-go-linux-amd64\n')
+                self.assertIn(asset, args)
+                (dest / asset).write_bytes(binary)
+                (dest / 'SHA256SUMS.txt').write_text(digest + '  ' + asset + '\n')
 
             if releases is None:
                 releases = [{'tag_name': 'vi-test-r1', 'draft': False, 'published_at': '2026-11-19T00:00:00Z'}]
             with mock.patch.object(installer, 'CONFIG', config), \
+                 mock.patch.object(installer.platform, 'machine', return_value=arch), \
                  mock.patch.object(installer, 'command', return_value=json.dumps(releases)), \
                  mock.patch.object(installer.subprocess, 'run', side_effect=download), \
                  mock.patch.object(installer, 'privileged') as privileged, \
@@ -54,7 +58,7 @@ class ReleaseValidationTests(unittest.TestCase):
 
     def test_rejects_wrong_digest_before_any_system_write(self):
         with self.assertRaisesRegex(RuntimeError, 'SHA-256'):
-            self.run_case(lambda m: m.update(sha256='0' * 64))
+            self.run_case(lambda m: m['binaries'].update({'9router-go-linux-amd64': '0' * 64}))
 
     def test_rejects_missing_test_evidence(self):
         with self.assertRaisesRegex(RuntimeError, 'kiểm thử'):
@@ -70,6 +74,19 @@ class ReleaseValidationTests(unittest.TestCase):
 
     def test_check_mode_validates_without_installing(self):
         self.run_case(check=True)
+
+    def test_arm64_uses_its_own_digest_before_any_system_write(self):
+        self.run_case(check=True, arch='aarch64')
+        with self.assertRaisesRegex(RuntimeError, 'SHA-256'):
+            self.run_case(lambda m: m['binaries'].update({'9router-go-linux-arm64': '0' * 64}),
+                          check=True, arch='aarch64')
+
+    def test_legacy_amd64_manifest_remains_supported(self):
+        self.run_case(lambda m: m.pop('binaries'), check=True)
+
+    def test_arm64_refuses_an_amd64_only_manifest(self):
+        with self.assertRaisesRegex(RuntimeError, 'SHA-256'):
+            self.run_case(lambda m: m.pop('binaries'), check=True, arch='aarch64')
 
     def test_explicit_release_still_requires_all_checks(self):
         self.run_case(check=True, release_tag='vi-test-r1')
@@ -89,6 +106,11 @@ class ReleaseValidationTests(unittest.TestCase):
 
 
 class LongboxRestartTests(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(installer, 'LOCAL_SERVICES', Path('/nonexistent-local-services'))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def fixture(self, root, executable=None, parent='22', service='9router-go'):
         runtime = root / 'run'
         proc = root / 'proc'
@@ -137,6 +159,41 @@ class LongboxRestartTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 installer.restart_gateway('opencode.service')
             kill.assert_not_called()
+
+
+class LocalServicesRestartTests(unittest.TestCase):
+    def test_only_the_gateway_process_is_accepted(self):
+        for executable, args, valid in [
+            ('/usr/local/bin/9router-go', b'/usr/local/bin/9router-go\0serve\0', True),
+            (str(installer.GATEWAY) + ' (deleted)', b'9router-go\0serve\0', True),
+            ('/usr/local/bin/opencode', b'opencode\0serve\0', False),
+            ('/usr/local/bin/9router-go', b'9router-go\0update\0', False),
+        ]:
+            with self.subTest(executable=executable, args=args), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                runtime = root / 'run'
+                runtime.mkdir()
+                (runtime / '9router-go.pid').write_text('23')
+                process = root / 'proc/23'
+                process.mkdir(parents=True)
+                (process / 'exe').symlink_to(executable)
+                (process / 'cmdline').write_bytes(args)
+                with mock.patch.object(installer, 'LOCAL_RUN', runtime), \
+                     mock.patch.object(installer, 'PROC', root / 'proc'):
+                    if valid:
+                        self.assertEqual(installer.local_services_pid(), 23)
+                    else:
+                        with self.assertRaises(RuntimeError):
+                            installer.local_services_pid()
+
+    def test_restart_targets_only_9router(self):
+        with mock.patch.object(installer, 'LOCAL_SERVICES') as manager, \
+             mock.patch.object(installer, 'local_services_pid', return_value=23), \
+             mock.patch.object(installer, 'privileged') as privileged:
+            manager.is_file.return_value = True
+            manager.__str__.return_value = '/usr/local/bin/local-services'
+            installer.restart_gateway('9router-go.service')
+            privileged.assert_called_once_with(['/usr/local/bin/local-services', 'restart', '9router-go'])
 
 
 if __name__ == '__main__':

@@ -5,10 +5,13 @@ import fcntl
 import hashlib
 import json
 import os
+import platform
+import shlex
 import shutil
 import signal
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
@@ -19,6 +22,8 @@ CONFIG = Path('/etc/9router-go-vi.json')
 LONGBOX_RUN = Path('/var/run/longbox')
 PROC = Path('/proc')
 GATEWAY = Path('/usr/local/lib/9router-go-vi/9router-go')
+LOCAL_SERVICES = Path('/usr/local/bin/local-services')
+LOCAL_RUN = Path('/run/local-services')
 REQUIRED_CHECKS = {'catalogue', 'interpolation', 'frontend-tests', 'svelte-ratchet',
                    'english-build', 'vietnamese-build', 'go-tests', 'integration', 'browser-smoke'}
 
@@ -65,7 +70,30 @@ def longbox_pid():
     return pid
 
 
+def local_services_pid():
+    try:
+        pid = int((LOCAL_RUN / '9router-go.pid').read_text())
+        executable = os.readlink(PROC / str(pid) / 'exe').removesuffix(' (deleted)')
+        args = (PROC / str(pid) / 'cmdline').read_bytes().split(b'\0')
+    except (FileNotFoundError, ProcessLookupError):
+        return None
+    if pid <= 1 or executable not in {str(GATEWAY), '/usr/local/bin/9router-go'} or args[1:2] != [b'serve']:
+        raise RuntimeError('Không xác minh được tiến trình 9Router của local-services')
+    return pid
+
+
+def binary_name():
+    arch = {'x86_64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(platform.machine().lower())
+    if arch is None:
+        raise RuntimeError('Kiến trúc máy chưa được hỗ trợ')
+    return '9router-go-linux-' + arch
+
+
 def check_restart(service):
+    if service == '9router-go.service' and LOCAL_SERVICES.is_file():
+        if local_services_pid() is None:
+            raise RuntimeError('Không tìm thấy tiến trình 9Router của local-services')
+        return
     if shutil.which('systemctl'):
         return
     if service != '9router-go.service' or longbox_pid() is None:
@@ -73,6 +101,10 @@ def check_restart(service):
 
 
 def restart_gateway(service):
+    if service == '9router-go.service' and LOCAL_SERVICES.is_file():
+        check_restart(service)
+        privileged([str(LOCAL_SERVICES), 'restart', '9router-go'])
+        return
     if shutil.which('systemctl'):
         privileged(['systemctl', 'restart', service])
         return
@@ -100,7 +132,7 @@ def main():
     manifest_path = Path('/usr/local/share/9router-go-vi/vi-build.json')
     if options.version:
         data = json.loads(manifest_path.read_text())
-        print('9router-go version ' + data['upstream_tag'][1:] + ' (linux/amd64) · Tiếng Việt')
+        print('9router-go version ' + data['upstream_tag'][1:] + ' (linux/' + binary_name().rsplit('-', 1)[1] + ') · Tiếng Việt')
         print('Bản build: ' + data['release_tag'])
         print('Cập nhật kèm Việt hóa: 9router-go update')
         return
@@ -139,20 +171,23 @@ def main():
         return
     with tempfile.TemporaryDirectory(prefix='download-', dir=state) as temp:
         download = Path(temp)
+        asset = binary_name()
         subprocess.run(['gh', 'release', 'download', latest['tag_name'], '--repo', repo,
-                        '--dir', str(download), '--pattern', 'vi-build.json', '--pattern',
-                        '9router-go-linux-amd64', '--pattern', 'SHA256SUMS.txt'], check=True)
+                         '--dir', str(download), '--pattern', 'vi-build.json', '--pattern',
+                         asset, '--pattern', 'SHA256SUMS.txt'], check=True)
         manifest = json.loads((download / 'vi-build.json').read_text())
         if manifest.get('locale') != 'vi' or manifest.get('release_tag') != latest['tag_name']:
             raise RuntimeError('Thông tin bản Việt hóa không hợp lệ')
         if not REQUIRED_CHECKS.issubset(manifest.get('checks', [])):
             raise RuntimeError('Bản build chưa có đủ kết quả kiểm thử bắt buộc')
-        candidate = download / '9router-go-linux-amd64'
+        candidate = download / asset
         with candidate.open('rb') as binary_file:
             digest = hashlib.file_digest(binary_file, 'sha256').hexdigest()
-        expected = manifest['sha256']
+        expected = manifest.get('binaries', {}).get(asset)
+        if expected is None and asset == manifest.get('binary', '9router-go-linux-amd64'):
+            expected = manifest['sha256']
         checksums = (download / 'SHA256SUMS.txt').read_text().splitlines()
-        if digest != expected or f'{digest}  9router-go-linux-amd64' not in checksums:
+        if digest != expected or f'{digest}  {asset}' not in checksums:
             raise RuntimeError('SHA-256 không khớp; không cài đặt')
         print('Bản sẵn sàng: ' + latest['tag_name'] + '; SHA-256 đã khớp.')
         if options.check:
@@ -177,7 +212,7 @@ def main():
                     source.backup(target)
             (backup / 'data.sqlite').chmod(0o600)
         wrapper = download / '9router-go-wrapper'
-        wrapper.write_text('#!/bin/sh\ncase "${1:-}" in\n  update) shift; exec /usr/bin/python3 /usr/local/lib/9router-go-vi/update-install.py --request-build "$@" ;;\n  version) exec /usr/bin/python3 /usr/local/lib/9router-go-vi/update-install.py --version ;;\nesac\nexec /usr/local/lib/9router-go-vi/9router-go "$@"\n')
+        wrapper.write_text(('#!/bin/sh\ncase "${1:-}" in\n  update) shift; exec /usr/bin/python3 /usr/local/lib/9router-go-vi/update-install.py --request-build "$@" ;;\n  version) exec /usr/bin/python3 /usr/local/lib/9router-go-vi/update-install.py --version ;;\nesac\nexec /usr/local/lib/9router-go-vi/9router-go "$@"\n').replace('/usr/bin/python3', shlex.quote(sys.executable)))
         old_wrapper = Path('/usr/local/bin/9router-go')
         shutil.copy2(old_wrapper, backup / 'launcher')
         print('Đang áp dụng bản Việt hóa; dịch vụ sẽ khởi động lại trong ít giây.')
