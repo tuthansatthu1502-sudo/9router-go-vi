@@ -83,14 +83,20 @@ func (d openCodeDocument) providerEdits(models []string, opts Options) []Edit {
 		edits = append(edits, Edit{KeyPath: []string{"provider", opencodeProviderKey, "options", "apiKey"}, Value: opts.APIKey, CreateIfMissing: true})
 	}
 	if opts.Models != nil {
-		for _, existing := range d.modelNames() {
-			if !lo.Contains(models, existing) {
-				edits = append(edits, Edit{KeyPath: []string{"provider", opencodeProviderKey, "models", existing}, Delete: true})
-			}
-		}
+		edits = append(edits, d.pruneModelEdits(models)...)
 	}
 	for _, model := range models {
 		edits = append(edits, d.modelEdits(model, opts)...)
+	}
+	return edits
+}
+
+func (d openCodeDocument) pruneModelEdits(models []string) []Edit {
+	var edits []Edit
+	for _, existing := range d.modelNames() {
+		if !lo.Contains(models, existing) {
+			edits = append(edits, Edit{KeyPath: []string{"provider", opencodeProviderKey, "models", existing}, Delete: true})
+		}
 	}
 	return edits
 }

@@ -1,6 +1,6 @@
 --- a/web/src/components/connections/ModelCapsEditorModal.svelte
 +++ b/web/src/components/connections/ModelCapsEditorModal.svelte
-@@ -16,6 +16,21 @@
+@@ -16,6 +16,22 @@
    }
  
    let { isOpen, providerId, model, onClose, onSaved }: Props = $props()
@@ -15,6 +15,7 @@
 +    audioOutput: { label: 'Audio output', desc: 'Generates audio' },
 +    search: { label: 'Web search', desc: 'Built-in web search / grounding' },
 +    tools: { label: 'Tool calling', desc: 'Function / tool calling' },
++    forcedToolChoice: { label: 'Forced tool choice', desc: 'Accepts forced/hosted tool_choice pins' },
 +    reasoning: { label: 'Reasoning', desc: 'Thinking / reasoning' },
 +    contextWindow: { label: 'Context window', desc: 'Max input tokens' },
 +    maxOutput: { label: 'Max output', desc: 'Max output tokens' },
@@ -22,7 +23,7 @@
  
    // One editable field as the operator is editing it: `value` is a string for
    // both types so a number input and a text input share one state shape, and
-@@ -53,10 +68,13 @@
+@@ -53,10 +69,13 @@
        fields = (data.fields ?? []).map((f) => {
          const pinned = stored[f.key]
          const detectedValue = detected[f.key]
@@ -38,7 +39,7 @@
            type: f.type,
            value:
              pinned === undefined || pinned === null
-@@ -64,14 +82,7 @@
+@@ -64,14 +83,7 @@
                : typeof pinned === 'boolean'
                  ? String(pinned)
                  : String(pinned),
