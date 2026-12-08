@@ -130,9 +130,10 @@ jobs:
           binary = Path('9router-go-linux-amd64')
           provenance.update(binary=binary.name, sha256=hashlib.sha256(binary.read_bytes()).hexdigest(), checks=['catalogue','interpolation','frontend-tests','svelte-ratchet','english-build','vietnamese-build','go-tests','integration','browser-smoke'])
           provenance['release_tag'] = 'vi-' + provenance['upstream_tag'][1:] + '-r' + os.environ['RUN_NUMBER']
-          Path('vi-build.json').write_text(json.dumps(provenance, indent=2) + '\n')
           arm64 = Path('9router-go-linux-arm64')
-          Path('SHA256SUMS.txt').write_text(provenance['sha256'] + '  ' + binary.name + '\n' + hashlib.sha256(arm64.read_bytes()).hexdigest() + '  ' + arm64.name + '\n')
+          provenance['binaries'] = {binary.name: provenance['sha256'], arm64.name: hashlib.sha256(arm64.read_bytes()).hexdigest()}
+          Path('vi-build.json').write_text(json.dumps(provenance, indent=2) + '\n')
+          Path('SHA256SUMS.txt').write_text(''.join(digest + '  ' + name + '\n' for name, digest in provenance['binaries'].items()))
           Path('vi-notes.md').write_text('Bản 9router-go với giao diện tiếng Việt.\n\nNguồn upstream: ' + provenance['upstream_tag'] + '\nMã commit mod Việt hóa: ' + provenance['overlay_sha'] + '\n\nĐã vượt qua kiểm tra danh mục bản dịch, biến chèn, frontend, Svelte, Go, tích hợp router và mở dashboard bằng Chromium.\n\n' + ('Bản nền upstream là bản thử nghiệm; bản này giữ nguyên tính chất thử nghiệm đó.\n' if provenance['upstream_prerelease'] else '') + '\nCập nhật máy đang cài qua `9router-go update`; không dùng bộ cập nhật gốc vì sẽ mất bản Việt hóa.\n')
           PY
       - name: Add localized changelog fragments to release notes
