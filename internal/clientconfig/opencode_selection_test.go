@@ -27,6 +27,7 @@ func TestOpenCodeSelectedModels(t *testing.T) {
 }
 
 func TestOpenCodeSelectionPrunesJSONCOverrides(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "")
 	home := t.TempDir()
 	override := opencodePaths(home).Files[0]
 	override.Path += "c"
@@ -63,6 +64,7 @@ func TestOpenCodeSelectionPrunesJSONCOverrides(t *testing.T) {
 }
 
 func TestOpenCodeMultiModelMergePreservesConfiguration(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "")
 	home := t.TempDir()
 	path := opencodePaths(home).Files[0].Path
 	writeFixture(t, path, `{
