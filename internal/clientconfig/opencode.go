@@ -35,7 +35,22 @@ func (a opencodeAdapter) Plan(opts Options) ([]FilePlan, error) {
 	if opts.Models != nil && len(models) == 0 {
 		return nil, fmt.Errorf("opencode.Plan: %w: at least one model is required", ErrUnsupportedStructure)
 	}
-	return []FilePlan{{File: paths.Files[0], Edits: opencodeApplyEdits(doc, models, opts)}}, nil
+	plans := []FilePlan{{File: paths.Files[0], Edits: opencodeApplyEdits(doc, models, opts)}}
+	if opts.Models == nil {
+		return plans, nil
+	}
+	// OpenCode merges both files; an override can reintroduce a deselected model.
+	override := paths.Files[0]
+	override.Path += "c"
+	override.Purpose = "OpenCode JSONC override"
+	companion, err := readOpenCodeDocument(override)
+	if err != nil {
+		return nil, err
+	}
+	if edits := companion.pruneModelEdits(models); len(edits) > 0 {
+		plans = append(plans, FilePlan{File: override, Edits: edits})
+	}
+	return plans, nil
 }
 
 // Current returns the saved selection without exposing the stored API key.

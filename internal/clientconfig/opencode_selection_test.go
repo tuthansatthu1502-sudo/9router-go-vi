@@ -26,6 +26,42 @@ func TestOpenCodeSelectedModels(t *testing.T) {
 	}
 }
 
+func TestOpenCodeSelectionPrunesJSONCOverrides(t *testing.T) {
+	home := t.TempDir()
+	override := opencodePaths(home).Files[0]
+	override.Path += "c"
+	writeFixture(t, override.Path, `{
+  // Keep selected overrides and unrelated providers.
+  "provider": {
+    "9router": {"models": {"removed/model": {}, "kept/model": {"limit": {"input": 4096}}}},
+    "other": {"models": {"removed/model": {}}}
+  },
+  "mcp": {"custom": {}}
+}`)
+	result, err := newOpenCodeAdapter().Apply(Options{
+		Home: home, BaseURL: "http://localhost:20128", Models: []string{"kept/model"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := readOpenCodeDocument(override)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(doc.modelNames(), []string{"kept/model"}) {
+		t.Fatalf("override models = %v", doc.modelNames())
+	}
+	got := readFixture(t, override.Path)
+	for _, keep := range []string{"// Keep selected", `"input": 4096`, `"other": {"models": {"removed/model": {}}}`, `"mcp": {"custom": {}}`} {
+		if !strings.Contains(got, keep) {
+			t.Errorf("override lost %q", keep)
+		}
+	}
+	if len(result.Backups) != 1 {
+		t.Fatalf("expected backup of existing override, got %+v", result)
+	}
+}
+
 func TestOpenCodeMultiModelMergePreservesConfiguration(t *testing.T) {
 	home := t.TempDir()
 	path := opencodePaths(home).Files[0].Path
