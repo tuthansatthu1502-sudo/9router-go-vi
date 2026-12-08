@@ -1728,5 +1728,7 @@
   "General": "Chung",
   "Local": "Cục bộ",
   "AutoClaw": "AutoClaw",
-  "Account credits": "Điểm tài khoản"
+  "Account credits": "Điểm tài khoản",
+  "Forced tool choice": "Bắt buộc chọn công cụ",
+  "Accepts forced/hosted tool_choice pins": "Hỗ trợ chỉ định công cụ bắt buộc hoặc công cụ do nhà cung cấp lưu trữ"
 }
