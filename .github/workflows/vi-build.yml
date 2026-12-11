@@ -116,7 +116,8 @@ jobs:
           cp ../scripts/vi/smoke.mjs scripts/vi/smoke.mjs
           bun scripts/vi/smoke.mjs
           E2E_GATEWAY_BINARY="$PWD/../9router-go-linux-amd64" E2E_SHOTS="$PWD/vi-report" bun test e2e/providerQuotaWindows.test.ts
-          E2E_GATEWAY_BINARY="$PWD/../9router-go-en" E2E_SHOTS="$PWD/vi-report" bun test e2e/modelsVisibility.test.ts
+          CAPTURE_SCREENSHOTS=1 E2E_GATEWAY_BINARY="$PWD/../9router-go-en" E2E_SHOTS="$PWD/vi-report" bun test e2e/modelsVisibility.test.ts e2e/combosNamedCustomModel.test.ts e2e/probeStaleStatus.test.ts
+          cp ../docs/screenshots/probe-stale-status-{before,after}.png vi-report/
       - name: Package verified build
         if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
