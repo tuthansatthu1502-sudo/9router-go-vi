@@ -1731,5 +1731,7 @@
   "Account credits": "Điểm tài khoản",
   "Forced tool choice": "Bắt buộc chọn công cụ",
   "Accepts forced/hosted tool_choice pins": "Hỗ trợ chỉ định công cụ bắt buộc hoặc công cụ do nhà cung cấp lưu trữ",
-  "Reconnect": "Kết nối lại"
+  "Reconnect": "Kết nối lại",
+  "Last failed · probe stale": "Yêu cầu vừa lỗi · cần thử lại",
+  "Latest real request failed at __VI_EXPR_0__ — the passed probe is stale. Re-test to re-check.": "Yêu cầu thực tế gần nhất thất bại lúc __VI_EXPR_0__ — kết quả thử thành công trước đó đã cũ. Hãy chạy thử lại để kiểm tra."
 }
