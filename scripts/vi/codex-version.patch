@@ -1,0 +1,24 @@
+diff --git a/internal/providers/client_identity.go b/internal/providers/client_identity.go
+--- a/internal/providers/client_identity.go
++++ b/internal/providers/client_identity.go
+@@ -9,7 +9,7 @@
+ // HTTP 426 once cli-chat-proxy required 1.0.13.
+ const (
+ 	// CodexCLIVersion is the codex CLI identity OpenAI's backend sees.
+-	CodexCLIVersion = "0.167.1"
++	CodexCLIVersion = "0.177.3"
+ 	// CodexCLIUserAgent is the User-Agent header the codex backend expects.
+ 	CodexCLIUserAgent = "codex_cli_rs/" + CodexCLIVersion
+ 	// CodexCLIVersionHeader carries the same value in the `version` header,
+diff --git a/internal/handlers/chat/connections_config.go b/internal/handlers/chat/connections_config.go
+--- a/internal/handlers/chat/connections_config.go
++++ b/internal/handlers/chat/connections_config.go
+@@ -255,7 +255,7 @@
+ 		return cfg
+ 	}
+ 	merged := *cfg
+-	merged.StaticHeaders = providers.MergeHeaderOverrides(cfg.StaticHeaders, stored.Headers)
++	merged.StaticHeaders = providers.ApplyHeaderOverrides(cfg.StaticHeaders, stored.Headers)
+ 	merged.HeaderOverrides = stored.Headers
+ 	return &merged
+ }
