@@ -3731,5 +3731,6 @@
   "Claiming…": "Đang nhận…",
   "Claim plan": "Nhận gói",
   "Claim a ZCode plan (__VI_EXPR_0__ available)": "Nhận gói ZCode (có __VI_EXPR_0__ gói)",
-  "Check claimable ZCode plans": "Xem các gói ZCode có thể nhận"
+  "Check claimable ZCode plans": "Xem các gói ZCode có thể nhận",
+  "A custom model \"__VI_EXPR_0__\" already exists": "Mô hình tùy chỉnh \"__VI_EXPR_0__\" đã tồn tại"
 }
