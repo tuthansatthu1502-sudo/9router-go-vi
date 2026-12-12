@@ -42,7 +42,15 @@ def apply_feature_overlay(dest, overlay_sha):
         path = Path(name)
         if path.is_absolute() or '..' in path.parts:
             raise SystemExit('Invalid feature overlay patch path')
-        patch += subprocess.check_output(['git', 'show', f'{overlay_sha}:{name}'], cwd=ROOT)
+        feature = subprocess.check_output(['git', 'show', f'{overlay_sha}:{name}'], cwd=ROOT)
+        if path.name == 'provider-quota-windows.patch':
+            # exp.4 adds OpenCode ACP to the supported providers row, but not the API-key row.
+            row = b'"free-pi", "freebuff", "opencode-go", "opencode-zen", "qoder", "qoder-cn", "qoder-team"'
+            expanded = row.replace(b'"opencode-go"', b'"opencode-acp", "opencode-go"')
+            if expanded + b', "trae",' in (dest / 'internal/handlers/dashboard/connections.go').read_bytes():
+                for tail in (b', "trae",', b', "synthetic", "trae",'):
+                    feature = feature.replace(row + tail, expanded + tail)
+        patch += feature
     # exp.12 ships client.ts with CRLF; match the LF overlay without relaxing context checks.
     client = dest / 'web/src/api/client.ts'
     raw = client.read_bytes()
