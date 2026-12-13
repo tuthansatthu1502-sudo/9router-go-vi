@@ -3740,5 +3740,6 @@
   "Enter the Azure deployment names separated by commas.": "Nhập tên các bản triển khai Azure, phân cách bằng dấu phẩy.",
   "assistant-a, assistant-b": "assistant-a, assistant-b",
   "AutoClaw daily sign-in claim": "Nhận thưởng điểm danh hằng ngày của AutoClaw",
-  "Claim today's AutoClaw sign-in credits": "Nhận điểm thưởng AutoClaw hôm nay"
+  "Claim today's AutoClaw sign-in credits": "Nhận điểm thưởng AutoClaw hôm nay",
+  "Daily sign-in: __VI_EXPR_0____VI_EXPR_1__": "Điểm danh hằng ngày: __VI_EXPR_0____VI_EXPR_1__"
 }
