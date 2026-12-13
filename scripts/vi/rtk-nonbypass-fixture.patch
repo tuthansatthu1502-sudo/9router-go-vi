@@ -1,13 +1,15 @@
 diff --git a/internal/handlers/chat/fallback_test.go b/internal/handlers/chat/fallback_test.go
 --- a/internal/handlers/chat/fallback_test.go
 +++ b/internal/handlers/chat/fallback_test.go
-@@ -611,8 +611,9 @@
+@@ -612,10 +612,11 @@
  func TestApplyTokenSavers_NonBypassValueStillProcessed(t *testing.T) {
  	// Anything that is not a documented opt-out value runs the savers normally.
  	h, cleanup := setupHandlerForForward(t)
  	defer cleanup()
  	h.TokenSaver.SetRTK(true)
 +	h.TokenSaver.UpdateFromSettings(&db.SettingsData{RTKEnabled: true, RTKDeduplicate: true, RTKMaxLines: 250, RTKMaxChars: 10 * 1024 * 1024})
+ 
  	var sb strings.Builder
  	for i := 0; i < 300; i++ {
  		sb.WriteString("repetitive log line\n")
+ 	}
