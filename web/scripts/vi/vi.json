@@ -3732,5 +3732,13 @@
   "Claim plan": "Nhận gói",
   "Claim a ZCode plan (__VI_EXPR_0__ available)": "Nhận gói ZCode (có __VI_EXPR_0__ gói)",
   "Check claimable ZCode plans": "Xem các gói ZCode có thể nhận",
-  "A custom model \"__VI_EXPR_0__\" already exists": "Mô hình tùy chỉnh \"__VI_EXPR_0__\" đã tồn tại"
+  "A custom model \"__VI_EXPR_0__\" already exists": "Mô hình tùy chỉnh \"__VI_EXPR_0__\" đã tồn tại",
+  "Deployment Routing": "Định tuyến bản triển khai",
+  "Single deployment": "Một bản triển khai",
+  "Deployment pool": "Nhóm bản triển khai",
+  "Deployment Names": "Tên các bản triển khai",
+  "Enter the Azure deployment names separated by commas.": "Nhập tên các bản triển khai Azure, phân cách bằng dấu phẩy.",
+  "assistant-a, assistant-b": "assistant-a, assistant-b",
+  "AutoClaw daily sign-in claim": "Nhận thưởng điểm danh hằng ngày của AutoClaw",
+  "Claim today's AutoClaw sign-in credits": "Nhận điểm thưởng AutoClaw hôm nay"
 }

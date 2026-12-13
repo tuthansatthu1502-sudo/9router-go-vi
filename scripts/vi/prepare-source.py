@@ -26,6 +26,21 @@ def apply_feature_overlay(dest, overlay_sha):
     probe = 'internal/handlers/media/model_test_ping.go'
     if 'case "", "llm", "embedding", "image", "tts", "stt", "video", "systemone":' in (dest / probe).read_text():
         files.remove(probe)
+    # exp.7 already classifies Codex images. Keep our extra UI controls.
+    models = 'web/src/lib/models.ts'
+    registry = 'internal/providers/registry_models.go'
+    image = (dest / models).read_text()
+    if '\n      "name": "GPT Image 2.6 Flare",\n      "kind": "image"' in image:
+        files.remove(registry)  # Codex and cx kinds are covered by codex_image_catalog_test.go.
+        for variant in ('Flare', 'Sunburst'):
+            name = f'      "name": "GPT Image 2.6 {variant}",\n'
+            if image.count(name + '      "kind": "image"') != 1:
+                raise SystemExit(f'Unexpected Codex image entry: {variant}')
+            image = image.replace(name, name +
+                '      "capabilities": ["text2img", "edit", "multiImage"],\n'
+                '      "params": ["size", "quality", "background", "image_detail", "output_format"],\n')
+        (dest / models).write_text(image)
+        files.remove(models)
     # The modal gained a multiline backdrop handler; anchor its overlay on the dialog itself.
     dialog = 'web/src/components/CliToolsView.svelte'
     files.remove(dialog)
