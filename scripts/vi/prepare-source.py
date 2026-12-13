@@ -36,9 +36,9 @@ def apply_feature_overlay(dest, overlay_sha):
             name = f'      "name": "GPT Image 2.6 {variant}",\n'
             if image.count(name + '      "kind": "image"') != 1:
                 raise SystemExit(f'Unexpected Codex image entry: {variant}')
-            image = image.replace(name, name +
+            image = image.replace(name + '      "kind": "image"', name +
                 '      "capabilities": ["text2img", "edit", "multiImage"],\n'
-                '      "params": ["size", "quality", "background", "image_detail", "output_format"],\n')
+                '      "params": ["size", "quality", "background", "image_detail", "output_format"],\n      "kind": "image"')
         (dest / models).write_text(image)
         files.remove(models)
     # The modal gained a multiline backdrop handler; anchor its overlay on the dialog itself.
