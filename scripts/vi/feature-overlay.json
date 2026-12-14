@@ -7,8 +7,7 @@
     "scripts/vi/opencode-api-selection.patch",
     "scripts/vi/opencode-settings.patch",
     "scripts/vi/free-pi-test-isolation.patch",
-    "scripts/vi/codex-version.patch",
-    "scripts/vi/rtk-nonbypass-fixture.patch"
+    "scripts/vi/codex-version.patch"
   ],
   "files": [
     "internal/clientconfig/adapter.go",

@@ -3741,5 +3741,16 @@
   "assistant-a, assistant-b": "assistant-a, assistant-b",
   "AutoClaw daily sign-in claim": "Nhận thưởng điểm danh hằng ngày của AutoClaw",
   "Claim today's AutoClaw sign-in credits": "Nhận điểm thưởng AutoClaw hôm nay",
-  "Daily sign-in: __VI_EXPR_0____VI_EXPR_1__": "Điểm danh hằng ngày: __VI_EXPR_0____VI_EXPR_1__"
+  "Daily sign-in: __VI_EXPR_0____VI_EXPR_1__": "Điểm danh hằng ngày: __VI_EXPR_0____VI_EXPR_1__",
+  "Advanced routing": "Định tuyến nâng cao",
+  "Routing strategy guide": "Hướng dẫn chiến lược định tuyến",
+  "tries models in order and moves on after a failure.": "thử lần lượt từng mô hình và chuyển sang mô hình kế tiếp khi gặp lỗi.",
+  "rotates models across requests to spread load.": "luân chuyển mô hình giữa các yêu cầu để chia tải.",
+  "queries models in parallel. The judge combines their answers, so each request bills the models and the judge.": "gọi song song nhiều mô hình. Mô hình đánh giá tổng hợp câu trả lời, nên mỗi yêu cầu tính phí cả các mô hình lẫn mô hình đánh giá.",
+  "Order": "Sắp xếp",
+  "Model actions": "Thao tác mô hình",
+  "Checking models (": "Đang kiểm tra mô hình (",
+  "Checking for new models.": "Đang kiểm tra mô hình mới.",
+  "Fetching the model catalog.": "Đang tải danh mục mô hình.",
+  "Syncing models.": "Đang đồng bộ mô hình."
 }
