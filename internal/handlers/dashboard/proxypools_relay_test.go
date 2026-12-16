@@ -104,8 +104,8 @@ printf '%s\n' '64 bytes from 192.0.2.1: icmp_seq=1 ttl=55 time=26.6 ms'
 	if _, ok := badResult["error"].(string); !ok {
 		t.Fatalf("expected error message, got %v", badResult)
 	}
-	pool, err := repo.GetProxyPool(badID)
-	if err != nil || pool == nil || !pool.IsActive {
-		t.Fatalf("failed ICMP probe must leave the pool enabled: pool=%v err=%v", pool, err)
+	storedPool, err := repo.GetProxyPool(badID)
+	if err != nil || storedPool == nil || !storedPool.IsActive {
+		t.Fatalf("failed ICMP probe must leave the pool enabled: pool=%v err=%v", storedPool, err)
 	}
 }

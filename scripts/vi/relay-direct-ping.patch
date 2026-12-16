@@ -182,8 +182,8 @@ diff --git a/internal/handlers/dashboard/proxypools_relay_test.go b/internal/han
 @@ -107,3 +105,7 @@
  		t.Fatalf("expected error message, got %v", badResult)
  	}
-+	pool, err := repo.GetProxyPool(badID)
-+	if err != nil || pool == nil || !pool.IsActive {
-+		t.Fatalf("failed ICMP probe must leave the pool enabled: pool=%v err=%v", pool, err)
++	storedPool, err := repo.GetProxyPool(badID)
++	if err != nil || storedPool == nil || !storedPool.IsActive {
++		t.Fatalf("failed ICMP probe must leave the pool enabled: pool=%v err=%v", storedPool, err)
 +	}
  }
