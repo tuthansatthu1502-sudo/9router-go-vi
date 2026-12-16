@@ -5,13 +5,26 @@ import (
 	json "encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 )
 
-// Upstream parity: relay-type pools (vercel/cloudflare/deno) must be tested
-// with a plain GET carrying x-relay-target/x-relay-path headers — never
-// dialed as an HTTP proxy (which fails with "malformed HTTP status code").
 func TestTestRelayPool(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires a POSIX shell for the ping fixture")
+	}
+	dir := t.TempDir()
+	ping := `#!/bin/sh
+[ "$LC_ALL" = C ] || exit 1
+[ "$*" = '-n -c 1 -W 2 -- relay.example' ] || exit 1
+printf '%s\n' '64 bytes from 192.0.2.1: icmp_seq=1 ttl=55 time=26.6 ms'
+`
+	if err := os.WriteFile(filepath.Join(dir, "ping"), []byte(ping), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
 	repo, cleanup := setupTestDB(t)
 	defer cleanup()
 
@@ -26,20 +39,11 @@ func TestTestRelayPool(t *testing.T) {
 		t.Fatalf("failed to create proxyPools table: %v", err)
 	}
 
-	var gotTarget, gotPath string
-	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotTarget = r.Header.Get("x-relay-target")
-		gotPath = r.Header.Get("x-relay-path")
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"ok":true}`))
-	}))
-	defer relay.Close()
-
 	router := setupTestRouter(repo)
 
 	bodyBytes, _ := json.Marshal(map[string]any{
 		"name":     "Vercel Relay",
-		"proxyUrl": relay.URL,
+		"proxyUrl": "https://relay.example:8443/.netlify/functions/relay",
 		"type":     "vercel",
 	})
 	req := httptest.NewRequest(http.MethodPost, "/api/proxy-pools", bytes.NewReader(bodyBytes))
@@ -68,19 +72,13 @@ func TestTestRelayPool(t *testing.T) {
 	if result["success"] != true {
 		t.Fatalf("expected success=true, got %v", result)
 	}
-	if gotTarget != "https://httpbin.org" || gotPath != "/get" {
-		t.Fatalf("relay got wrong headers: target=%q path=%q", gotTarget, gotPath)
+	if result["latency"] != float64(27) {
+		t.Fatalf("expected ICMP latency of 27 ms, got %v", result)
 	}
-
-	// Failing relay (500) must report success=false with an error message.
-	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusBadGateway)
-	}))
-	defer bad.Close()
-
+	// A host that does not answer ICMP must report failure without disabling its pool.
 	bodyBytes, _ = json.Marshal(map[string]any{
 		"name":     "Broken Relay",
-		"proxyUrl": bad.URL,
+		"proxyUrl": "https://unreachable.example",
 		"type":     "cloudflare",
 	})
 	req = httptest.NewRequest(http.MethodPost, "/api/proxy-pools", bytes.NewReader(bodyBytes))
@@ -105,5 +103,9 @@ func TestTestRelayPool(t *testing.T) {
 	}
 	if _, ok := badResult["error"].(string); !ok {
 		t.Fatalf("expected error message, got %v", badResult)
+	}
+	pool, err := repo.GetProxyPool(badID)
+	if err != nil || pool == nil || !pool.IsActive {
+		t.Fatalf("failed ICMP probe must leave the pool enabled: pool=%v err=%v", pool, err)
 	}
 }
