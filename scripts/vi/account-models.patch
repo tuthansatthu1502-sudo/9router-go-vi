@@ -1,0 +1,63 @@
+diff --git a/web/src/components/connections/ProviderModelsSection.svelte b/web/src/components/connections/ProviderModelsSection.svelte
+--- a/web/src/components/connections/ProviderModelsSection.svelte
++++ b/web/src/components/connections/ProviderModelsSection.svelte
+@@ -118,5 +118,30 @@
+   let customModels = $state<CustomModelData[]>([])
+   let disabledModelIds = $state<string[]>([])
+-  let builtInModels = $derived(getModelsByProviderId(providerId).filter(isChatModel))
++  let workBuddyModels = $state<ReturnType<typeof getModelsByProviderId>>([])
++  let workBuddyError = $state('')
++  let workBuddyId = $derived(providerId === 'workbuddy'
++    ? providerConnections.find((c) => c.isActive !== 0)?.id
++    : undefined)
++  $effect(() => {
++    const id = workBuddyId
++    workBuddyModels = []
++    workBuddyError = ''
++    if (!id) return
++    let stale = false
++    api.getConnectionModels(id).then(({ models }) => {
++      if (stale) return
++      workBuddyModels = (models || []).map((m) => typeof m === 'string'
++        ? { id: m }
++        : { id: m.id || m.model || m.name || '', name: m.name }
++      ).filter((m) => m.id)
++      if (!workBuddyModels.length) workBuddyError = 'Failed to fetch models'
++    }).catch((err) => {
++      if (!stale) workBuddyError = err instanceof Error ? err.message : 'Failed to fetch models'
++    })
++    return () => { stale = true }
++  })
++  let builtInModels = $derived(providerId === 'workbuddy'
++    ? workBuddyModels
++    : getModelsByProviderId(providerId).filter(isChatModel))
+   let providerCustomModels = $derived(
+     customModels.filter(
+@@ -1884,4 +1909,7 @@
+       <div class="flex items-center gap-3">
+         <h2 class="text-lg font-semibold">Available Models</h2>
++        {#if workBuddyId && workBuddyError}
++          <span role="alert" class="text-xs text-error">{workBuddyError}</span>
++        {/if}
+         {#if modelDeprecationCount > 0}
+           <span
+diff --git a/web/src/lib/models.ts b/web/src/lib/models.ts
+--- a/web/src/lib/models.ts
++++ b/web/src/lib/models.ts
+@@ -203,4 +203,16 @@
+ 
+ export const BUILTIN_MODELS_BY_PROVIDER: Record<string, ProviderModel[]> = {
++  "chatgpt": [
++    { "id": "gpt-6.2-sol" },
++    { "id": "gpt-6.2-astra" },
++    { "id": "gpt-6.1-sol" },
++    { "id": "gpt-6.1-terra" },
++    { "id": "gpt-6-sol" },
++    { "id": "gpt-6-astra" },
++    { "id": "gpt-6-luna" },
++    { "id": "gpt-5.6-sol" },
++    { "id": "gpt-5.6-terra" },
++    { "id": "gpt-5.6-luna" },
++  ],
+   "fb": FREEBUFF_MODELS,
+   // opencode-acp: the free roster the OpenCode CLI serves over ACP, kept in
