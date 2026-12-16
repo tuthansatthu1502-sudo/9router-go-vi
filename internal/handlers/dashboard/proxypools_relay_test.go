@@ -72,13 +72,33 @@ printf '%s\n' '64 bytes from 192.0.2.1: icmp_seq=1 ttl=55 time=26.6 ms'
 	if result["success"] != true {
 		t.Fatalf("expected success=true, got %v", result)
 	}
-	if result["latency"] != float64(27) {
+	if result["latency"] != float64(27) || result["latencyMethod"] != "icmp" {
 		t.Fatalf("expected ICMP latency of 27 ms, got %v", result)
 	}
-	// A host that does not answer ICMP must report failure without disabling its pool.
+	// A hostname rejected by the ping fixture can still pass via its configured TCP port.
+	tcpServer := httptest.NewServer(http.NotFoundHandler())
+	defer tcpServer.Close()
+	bodyBytes, _ = json.Marshal(map[string]any{
+		"name": "TCP Relay", "proxyUrl": tcpServer.URL, "type": "netlify",
+	})
+	req = httptest.NewRequest(http.MethodPost, "/api/proxy-pools", bytes.NewReader(bodyBytes))
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	var tcpPool struct{ ID string }
+	if err := json.Unmarshal(rec.Body.Bytes(), &tcpPool); err != nil || tcpPool.ID == "" {
+		t.Fatalf("create TCP pool: %s", rec.Body.String())
+	}
+	req = httptest.NewRequest(http.MethodPost, "/api/proxy-pools/"+tcpPool.ID+"/test", nil)
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	var tcpResult map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &tcpResult); err != nil || tcpResult["success"] != true || tcpResult["latencyMethod"] != "tcp" {
+		t.Fatalf("expected TCP fallback: %s", rec.Body.String())
+	}
+	// Failed ICMP and TCP probes must not disable the pool.
 	bodyBytes, _ = json.Marshal(map[string]any{
 		"name":     "Broken Relay",
-		"proxyUrl": "https://unreachable.example",
+		"proxyUrl": "https://127.0.0.1:0",
 		"type":     "cloudflare",
 	})
 	req = httptest.NewRequest(http.MethodPost, "/api/proxy-pools", bytes.NewReader(bodyBytes))

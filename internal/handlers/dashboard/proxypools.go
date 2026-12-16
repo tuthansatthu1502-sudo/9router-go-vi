@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os/exec"
@@ -349,9 +350,9 @@ func (h *DashboardHandler) secondaryProbeURL() string {
 // pingRTT matches the reply from iputils and Android ping in the C locale.
 var pingRTT = regexp.MustCompile(`\btime[=<]([0-9]+(?:\.[0-9]+)?) ms`)
 
-// testRelayPool measures ICMP RTT to the configured relay host.
+// testRelayPool measures direct relay latency, preferring ICMP over TCP.
 func (h *DashboardHandler) testRelayPool(w http.ResponseWriter, r *http.Request, id, relayURL string) {
-	finish := func(ok bool, latencyMs int64, errStr string) {
+	finish := func(ok bool, latencyMs int64, method, errStr string) {
 		status := "passed"
 		var lastError any
 		if !ok {
@@ -360,12 +361,13 @@ func (h *DashboardHandler) testRelayPool(w http.ResponseWriter, r *http.Request,
 			latencyMs = 0
 		}
 		_ = h.Repo.UpdateProxyPool(id, map[string]any{
-			"testStatus":   status,
-			"lastTestedAt": time.Now().UTC().Format(time.RFC3339),
-			"lastError":    lastError,
-			"latency":      latencyMs,
+			"testStatus":    status,
+			"lastTestedAt":  time.Now().UTC().Format(time.RFC3339),
+			"lastError":     lastError,
+			"latency":       latencyMs,
+			"latencyMethod": method,
 		})
-		body := map[string]any{"success": ok, "status": status, "latency": latencyMs}
+		body := map[string]any{"success": ok, "status": status, "latency": latencyMs, "latencyMethod": method}
 		if !ok {
 			body["error"] = errStr
 		}
@@ -374,33 +376,50 @@ func (h *DashboardHandler) testRelayPool(w http.ResponseWriter, r *http.Request,
 
 	parsed, err := url.Parse(relayURL)
 	if err != nil || parsed.Hostname() == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		finish(false, 0, "invalid relay URL format")
+		finish(false, 0, "", "invalid relay URL format")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	if latency, ok := pingRelayHost(r.Context(), parsed.Hostname()); ok {
+		finish(true, latency, "icmp", "")
+		return
+	}
+	port := parsed.Port()
+	if port == "" {
+		port = "443"
+		if parsed.Scheme == "http" {
+			port = "80"
+		}
+	}
+	dialer := net.Dialer{Timeout: 3 * time.Second}
+	start := time.Now()
+	conn, err := dialer.DialContext(r.Context(), "tcp", net.JoinHostPort(parsed.Hostname(), port))
+	if err != nil {
+		finish(false, 0, "", "Relay host did not reply to ICMP or accept TCP")
+		return
+	}
+	latency := max(1, time.Since(start).Milliseconds())
+	_ = conn.Close()
+	finish(true, latency, "tcp", "")
+}
+
+func pingRelayHost(ctx context.Context, host string) (int64, bool) {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ping", "-n", "-c", "1", "-W", "2", "--", parsed.Hostname())
+	cmd := exec.CommandContext(ctx, "ping", "-n", "-c", "1", "-W", "2", "--", host)
 	cmd.Env = append(cmd.Environ(), "LC_ALL=C")
 	output, err := cmd.Output()
 	if err != nil {
-		if errors.Is(err, exec.ErrNotFound) {
-			finish(false, 0, "ICMP ping command not found")
-		} else {
-			finish(false, 0, "Relay host did not reply to ICMP ping")
-		}
-		return
+		return 0, false
 	}
 	match := pingRTT.FindSubmatch(output)
 	if match == nil {
-		finish(false, 0, "ICMP round-trip time not found")
-		return
+		return 0, false
 	}
 	ms, err := strconv.ParseFloat(string(match[1]), 64)
 	if err != nil {
-		finish(false, 0, "Invalid ICMP round-trip time")
-		return
+		return 0, false
 	}
-	finish(true, max(1, int64(ms+0.5)), "")
+	return max(1, int64(ms+0.5)), true
 }
 
 // poolProbeTransport returns the transport the pool test endpoint probes

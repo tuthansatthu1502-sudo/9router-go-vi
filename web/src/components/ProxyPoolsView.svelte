@@ -1063,7 +1063,7 @@
                     </Badge>
                     {#if latencyBadge}
                       <Badge variant={latencyBadge.variant} size="sm">
-                        {latencyBadge.text}
+                        {latencyBadge.text}{'latencyMethod' in pool && pool.latencyMethod === 'tcp' ? ' TCP' : ''}
                       </Badge>
                     {/if}
                     <Badge variant={pool.isActive ? 'success' : 'default'} size="sm">
