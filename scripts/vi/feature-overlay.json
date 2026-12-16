@@ -8,7 +8,8 @@
     "scripts/vi/opencode-settings.patch",
     "scripts/vi/free-pi-test-isolation.patch",
     "scripts/vi/codex-version.patch",
-    "scripts/vi/relay-direct-ping.patch"
+    "scripts/vi/relay-direct-ping.patch",
+    "scripts/vi/workbuddy-stream.patch"
   ],
   "files": [
     "internal/clientconfig/adapter.go",

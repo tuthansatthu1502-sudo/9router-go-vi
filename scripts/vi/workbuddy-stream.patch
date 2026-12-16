@@ -1,0 +1,66 @@
+diff --git a/internal/proxy/executor/provider_workbuddy.go b/internal/proxy/executor/provider_workbuddy.go
+--- a/internal/proxy/executor/provider_workbuddy.go
++++ b/internal/proxy/executor/provider_workbuddy.go
+@@ -23,6 +23,10 @@
+ 		return fmt.Errorf("transform workbuddy body: %w", err)
+ 	}
+ 	repaired := repairWorkbuddyHistory(sanitizeWorkbuddyBody(envelope))
++	if repaired == nil {
++		return fmt.Errorf("transform workbuddy body: expected a JSON object")
++	}
++	repaired["stream"] = true
+ 	body, err := marshalStable(repaired)
+ 	if err != nil {
+ 		return fmt.Errorf("marshal workbuddy body: %w", err)
+diff --git a/internal/proxy/executor/workbuddy_vi_test.go b/internal/proxy/executor/workbuddy_vi_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/proxy/executor/workbuddy_vi_test.go
+@@ -0,0 +1,47 @@
++package executor
++
++import (
++	json "encoding/json/v2"
++	"io"
++	"net/http"
++	"net/http/httptest"
++	"testing"
++
++	"9router/proxy/internal/providers"
++)
++
++func TestWorkBuddyNonStreamingClient(t *testing.T) {
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		var body map[string]any
++		if err := json.UnmarshalRead(r.Body, &body); err != nil || body["stream"] != true {
++			http.Error(w, "Non-stream chat request is currently not supported", http.StatusBadRequest)
++			return
++		}
++		w.Header().Set("Content-Type", "text/event-stream")
++		_, _ = io.WriteString(w, `data: {"id":"chatcmpl-1","object":"chat.completion.chunk","model":"auto","choices":[{"index":0,"delta":{"role":"assistant","content":"Hello"},"finish_reason":null}]}
++
++data: {"id":"chatcmpl-1","object":"chat.completion.chunk","model":"auto","choices":[{"index":0,"delta":{"content":"!"},"finish_reason":"stop"}]}
++
++data: [DONE]
++
++`)
++	}))
++	defer srv.Close()
++	rec := httptest.NewRecorder()
++	req := &Request{
++		Ctx: t.Context(), Client: srv.Client(), Provider: "workbuddy",
++		Config: &providers.ProviderConfig{BaseURL: srv.URL},
++		Body:   []byte(`{"model":"auto","messages":[{"role":"user","content":"Hi"}],"stream":false}`),
++	}
++	if err := ForwardWorkBuddy(rec, req); err != nil {
++		t.Fatal(err)
++	}
++	var reply struct {
++		Choices []struct {
++			Message map[string]any `json:"message"`
++		} `json:"choices"`
++	}
++	if err := json.Unmarshal(rec.Body.Bytes(), &reply); err != nil || len(reply.Choices) != 1 || reply.Choices[0].Message["content"] != "Hello!" {
++		t.Fatalf("expected one aggregated JSON reply, got %s", rec.Body.String())
++	}
++}
