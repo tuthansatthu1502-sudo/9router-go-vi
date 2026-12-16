@@ -1,4 +1,5 @@
 {
+  "TCP": "TCP",
   "Model name": "Tên mô hình",
   "Remove": "Gỡ bỏ",
   "Model combos with fallback": "Tổ hợp mô hình có cơ chế dự phòng",
