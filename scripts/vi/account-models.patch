@@ -61,3 +61,58 @@ diff --git a/web/src/lib/models.ts b/web/src/lib/models.ts
 +  ],
    "fb": FREEBUFF_MODELS,
    // opencode-acp: the free roster the OpenCode CLI serves over ACP, kept in
+diff --git a/web/src/components/combos/pickerData.ts b/web/src/components/combos/pickerData.ts
+--- a/web/src/components/combos/pickerData.ts
++++ b/web/src/components/combos/pickerData.ts
+@@ -6,7 +6,7 @@
+ /**
+  * Providers whose model list the picker reads live from the gateway instead of
+  * the static registry bundle. These are the CLI-tool providers (claude, zed,
+- * cursor, cline/clinepass, commandcode): their catalogues change upstream on a
++ * cursor, cline/clinepass, commandcode, WorkBuddy): their catalogues change upstream on a
+  * cadence the snapshot cannot follow, and the backend already serves the live
+  * list with the capability block resolved (GET /api/providers/{id}/models).
+  */
+@@ -17,6 +17,7 @@
+   'zed',
+   'claude',
+   'commandcode',
++  'workbuddy',
+ ] as const
+ 
+ export type LiveCatalogProvider = (typeof LIVE_CATALOG_PROVIDERS)[number]
+diff --git a/web/src/components/combos/pickerData.test.ts b/web/src/components/combos/pickerData.test.ts
+--- a/web/src/components/combos/pickerData.test.ts
++++ b/web/src/components/combos/pickerData.test.ts
+@@ -6,6 +6,7 @@
+ import { __setProviderCatalogForTest } from '../../lib/providers'
+ import { parseProviderRegistry } from '../../lib/providers.registry-test'
+ import {
++  LIVE_CATALOG_PROVIDERS,
+   fetchLiveProviderModels,
+   liveEntryId,
+   liveModelCaps,
+@@ -37,6 +38,23 @@
+   beforeEach(() => {
+     __setProviderCatalogForTest(registryItems)
+   })
++  it('offers live WorkBuddy and connected plan and API-key models in CLI tools', async () => {
++    const aliases = {
++      workbuddy: 'wb', chatgpt: 'cgt', 'google-ai-plan': 'gaip',
++      'totu-ai': 'totu-ai', nodecode: 'nodecode', orcarouter: 'orcarouter',
++    }
++    const connections = Object.keys(aliases).map((id) => conn(id, id, 1))
++    const liveModels = await fetchLiveProviderModels(connections, LIVE_CATALOG_PROVIDERS, async (id) =>
++      id === 'workbuddy' ? { models: [{ id: 'hy4flash-free' }] } : null
++    )
++    const groups = resolveModelPickerGroups(connections, [], { liveModels })
++    for (const [id, alias] of Object.entries(aliases)) {
++      const group = groups.find((g) => g.id === id)
++      assert.ok(group?.models.some((m) => m.value.startsWith(`${alias}/`)), id)
++    }
++    assert.ok(groups.find((g) => g.id === 'workbuddy')?.models.some((m) => m.value === 'wb/hy4flash-free'))
++  })
++
+   it('includes connected providers and no-auth providers regardless of isActive', () => {
+     const connections: ProviderConnection[] = [
+       {
