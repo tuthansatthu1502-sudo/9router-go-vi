@@ -1,199 +1,58 @@
-diff --git a/internal/handlers/dashboard/connections.go b/internal/handlers/dashboard/connections.go
-index 2c38ec1..152f011 100644
---- a/internal/handlers/dashboard/connections.go
-+++ b/internal/handlers/dashboard/connections.go
-@@ -149,7 +149,7 @@ var usageSupportedProviders = []string{
- 	"commandcode", "commandcode-goat", "deeprelay", "deepseek", "gemini-cli", "gemini-web", "github", "glm", "glm-cn",
- 	"grok-cli", "groq", "kimi", "kiro", "minimax", "minimax-cn", "minimax-code",
- 	"minimax-code-global", "ollama", "opendesign",
--	"free-pi", "freebuff", "opencode-go", "opencode-zen", "qoder", "qoder-cn", "qoder-team", "trae",
-+	"free-pi", "freebuff", "opencode-go", "opencode-zen", "qoder", "qoder-cn", "qoder-team", "synthetic", "trae",
- 	"vercel-ai-gateway", "xiaomi-mimo", "zed",
- 	"zcode",
- }
-@@ -159,7 +159,7 @@ var usageSupportedProviders = []string{
- var usageApikeyProviders = []string{
- 	"clinepass", "cloudflare-ai", "codebuddy-cn", "codebuddy-intl", "commandcode", "commandcode-goat", "deeprelay", "deepseek", "gemini-web", "glm",
- 	"glm-cn", "groq", "kimi", "kiro", "minimax", "minimax-cn", "ollama",
--	"free-pi", "freebuff", "opencode-go", "opencode-zen", "opendesign", "qoder", "qoder-cn", "qoder-team",
-+	"free-pi", "freebuff", "opencode-go", "opencode-zen", "opendesign", "qoder", "qoder-cn", "qoder-team", "synthetic",
- 	"vercel-ai-gateway", "xiaomi-mimo",
- }
- 
-diff --git a/internal/handlers/dashboard/usage_deeprelay_test.go b/internal/handlers/dashboard/usage_deeprelay_test.go
-index 9f68ada..418be8e 100644
---- a/internal/handlers/dashboard/usage_deeprelay_test.go
-+++ b/internal/handlers/dashboard/usage_deeprelay_test.go
-@@ -10,9 +10,10 @@ import (
- // stubDeepRelayBalance repoints the wallet endpoint at a test server.
- func stubDeepRelayBalance(t *testing.T, url string) {
- 	t.Helper()
--	previous := deeprelayBalanceURL
-+	previous, previousSpend := deeprelayBalanceURL, deeprelaySpendURL
- 	deeprelayBalanceURL = url
--	t.Cleanup(func() { deeprelayBalanceURL = previous })
-+	deeprelaySpendURL = url + "/v1/usage?bucket=day"
-+	t.Cleanup(func() { deeprelayBalanceURL, deeprelaySpendURL = previous, previousSpend })
- }
- 
- // TestFetchDeepRelayUsage_BalanceIsCreditRow covers the documented balance
 diff --git a/internal/handlers/dashboard/usage_deepseek.go b/internal/handlers/dashboard/usage_deepseek.go
 --- a/internal/handlers/dashboard/usage_deepseek.go
 +++ b/internal/handlers/dashboard/usage_deepseek.go
-@@ -4,6 +4,7 @@ import (
- 	"context"
- 	"fmt"
- 	"math"
- 	"net/http"
- 	"strings"
-+	"time"
- )
-@@ -81,6 +82,7 @@
- // remaining credit in both cents and dollars; the dashboard renders it as a
- // credit balance, not a percentage, because there is no spend cap to divide by.
- var deeprelayBalanceURL = "https://api.deeprelay.ai/v1/billing/balance"
-+var deeprelaySpendURL = "https://api.deeprelay.ai/v1/usage?bucket=day"
+@@ -152,6 +152,7 @@
+ 		burn := usageQuota(burnCents/100, 0, "")
+ 		burn["remainingPercentage"] = float64(100)
+ 		burn["unlimited"] = true
++		burn["unit"] = "USD"
+ 		quotas["Burn rate ($/h)"] = burn
+ 	}
  
- func fetchDeepRelayUsage(ctx context.Context, apiKey string) usageResult {
- 	const plan = "DeepRelay"
-@@ -601,10 +602,11 @@ func fetchDeepRelayUsage(ctx context.Context, apiKey string) usageResult {
- 	if apiKey == "" {
- 		return usageResult{plan: plan, message: "DeepRelay API key not available. Add a key to view usage."}
+@@ -182,11 +183,15 @@
+ 		return nil
  	}
--	status, _, out, err := usageGet(ctx, deeprelayBalanceURL, map[string]string{
-+	headers := map[string]string{
- 		"Authorization": "Bearer " + apiKey,
- 		"Accept":        "application/json",
--	})
-+	}
-+	status, _, out, err := usageGet(ctx, deeprelayBalanceURL, headers)
- 	if err != nil {
- 		return usageResult{plan: plan, message: fmt.Sprintf("DeepRelay error: %v", err)}
- 	}
-@@ -634,7 +636,20 @@ func fetchDeepRelayUsage(ctx context.Context, apiKey string) usageResult {
- 	quota := usageQuota(0, math.Max(0, balance), "")
- 	quota["isCreditBalance"] = true
- 	quota["currency"] = "$"
--	return usageResult{plan: plan, quotas: map[string]any{"Wallet Balance": quota}}
-+	quotas := map[string]any{"Wallet Balance": quota}
-+	if burn := math.Round(usageNum(data["burn_cents_per_hour"], 0)) / 100; burn > 0 {
-+		quotas["Burn rate ($/h)"] = deepRelaySpendRow(burn)
-+	}
-+	// Optional history must not hide the wallet on timeout or missing scope.
-+	spendCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-+	defer cancel()
-+	status, _, out, err = usageGet(spendCtx, deeprelaySpendURL, headers)
-+	if err == nil && status >= 200 && status < 300 {
-+		if spend := deepRelayDailySpend(usageJSON(out)); spend != nil {
-+			quotas["Spend (30d)"] = spend
-+		}
-+	}
-+	return usageResult{plan: plan, quotas: quotas}
- }
- 
- func firstNonEmptyAny(vals ...any) any {
-@@ -160,27 +176,5 @@ func fetchSyntheticUsage(ctx context.Context, apiKey string) usageResult {
- 	if data == nil {
- 		return usageResult{plan: "Synthetic", message: "Synthetic returned no subscription quota."}
- 	}
--	sub, _ := data["subscription"].(map[string]any)
--	if sub == nil {
--		return usageResult{plan: "Synthetic", message: "Synthetic returned no subscription quota."}
--	}
--	total := usageNum(sub["limit"], 0)
--	if total <= 0 {
--		return usageResult{plan: "Synthetic", message: "No Synthetic subscription quota found for this key."}
--	}
--	used := math.Max(0, usageNum(sub["requests"], 0))
--	remaining := math.Max(0, total-used)
--	return usageResult{plan: "Synthetic", quotas: map[string]any{
--		"Requests": map[string]any{
--			"name":             "Subscription requests",
--			"used":             used,
--			"total":            total,
--			"remaining":        remaining,
--			"percentage":       math.Round(used / total * 100),
--			"colorPercentage":  math.Round(remaining / total * 100),
--			"percentageIsUsed": true,
--			"unlimited":        false,
--			"resetAt":          usageResetTime(sub["renewsAt"]),
--		},
--	}}
-+	return syntheticQuotaWindows(data)
- }
-diff --git a/internal/handlers/dashboard/usage_quota_buckets.go b/internal/handlers/dashboard/usage_quota_buckets.go
-new file mode 100644
-index 0000000..123ed30
---- /dev/null
-+++ b/internal/handlers/dashboard/usage_quota_buckets.go
-@@ -0,0 +1,61 @@
-+package dashboard
-+
-+import "math"
-+
-+// Merged upstream decolua/9router@db83e88: independent optional windows.
-+func syntheticQuotaWindows(data map[string]any) usageResult {
-+	result := usageResult{plan: "Synthetic", quotas: map[string]any{}}
-+	search, _ := data["search"].(map[string]any)
-+	for name, raw := range map[string]any{"Requests": data["subscription"], "Search (hourly)": search["hourly"]} {
-+		bucket, _ := raw.(map[string]any)
-+		total := usageNum(bucket["limit"], 0)
-+		if total <= 0 {
-+			continue
-+		}
-+		used := min(total, max(0, usageNum(bucket["requests"], 0)))
-+		remainingPct := math.Round((total - used) / total * 100)
-+		row := usageQuota(used, total, usageResetTime(bucket["renewsAt"]))
-+		row["remaining"], row["remainingPercentage"] = total-used, remainingPct
-+		row["percentage"], row["colorPercentage"], row["percentageIsUsed"] = math.Round(used/total*100), remainingPct, true
-+		if name == "Requests" {
-+			row["name"] = "Subscription requests"
-+		}
-+		result.quotas[name] = row
-+	}
-+	weekly, _ := data["planWeeklyLimit"].(map[string]any)
-+	if remaining, ok := usageFiniteNum(weekly["percentRemaining"]); ok {
-+		remaining = min(100, max(0, remaining))
-+		row := usageQuota(math.Round((100-remaining)*100)/100, 100, usageResetTime(weekly["nextRegenAt"]))
-+		row["remainingPercentage"] = remaining
-+		result.quotas["Weekly"] = row
-+	}
-+	if len(result.quotas) == 0 {
-+		result.message = "Synthetic connected. No quota data reported for this key."
-+	}
-+	return result
-+}
-+
-+func deepRelaySpendRow(dollars float64) map[string]any {
-+	return map[string]any{"used": dollars, "total": 0, "unit": "USD", "unlimited": true, "remainingPercentage": 100, "resetAt": nil}
-+}
-+
-+func deepRelayDailySpend(body map[string]any) map[string]any {
-+	rows, _ := body["data"].([]any)
-+	if len(rows) == 0 {
-+		return nil
-+	}
-+	var cents float64
+ 	totalCents := 0.0
 +	var earliest string
-+	for _, raw := range rows {
-+		row, _ := raw.(map[string]any)
-+		cents += usageNum(row["cost_cents"], 0)
+ 	for _, item := range rows {
+ 		row, ok := item.(map[string]any)
+ 		if !ok {
+ 			continue
+ 		}
 +		if start := usageResetTime(row["bucket_start"]); start != "" && (earliest == "" || start < earliest) {
 +			earliest = start
 +		}
-+	}
-+	row := deepRelaySpendRow(math.Round(cents) / 100)
+ 		if cents, ok := usageFiniteNum(row["cost_cents"]); ok {
+ 			totalCents += cents
+ 		}
+@@ -194,6 +199,10 @@
+ 	spend := usageQuota(totalCents/100, 0, "")
+ 	spend["remainingPercentage"] = float64(100)
+ 	spend["unlimited"] = true
++	spend["unit"] = "USD"
 +	if earliest != "" {
-+		row["windowStart"] = earliest
++		spend["windowStart"] = earliest
 +	}
-+	return row
+ 	return spend
+ }
+ 
+@@ -254,6 +263,10 @@
+ 	if data == nil {
+ 		return usageResult{plan: "Synthetic", message: "Synthetic quotas response was not JSON."}
+ 	}
++	return syntheticQuotaWindows(data)
 +}
++
++func syntheticQuotaWindows(data map[string]any) usageResult {
+ 
+ 	quotas := map[string]any{}
+ 	// Absolute count buckets: the subscription and the hourly search window.
 diff --git a/internal/handlers/dashboard/usage_quota_buckets_test.go b/internal/handlers/dashboard/usage_quota_buckets_test.go
 new file mode 100644
 index 0000000..0a78a58
 --- /dev/null
 +++ b/internal/handlers/dashboard/usage_quota_buckets_test.go
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,99 @@
 +package dashboard
 +
 +import (
@@ -275,6 +134,7 @@ index 0000000..0a78a58
 +			}))
 +			defer srv.Close()
 +			stubDeepRelayBalance(t, srv.URL)
++			stubDeepRelayUsage(t, srv.URL+"/v1/usage?bucket=day")
 +			result := fetchDeepRelayUsage(ctx, " test-key ")
 +			if result.message != "" || result.quotas["Wallet Balance"] == nil {
 +				t.Fatalf("wallet lost: %+v", result)
@@ -286,7 +146,7 @@ index 0000000..0a78a58
 +			if ok != tc.spend {
 +				t.Fatalf("spend=%v", spend)
 +			}
-+			if ok && (spend["used"] != 1.25 || spend["unit"] != "USD" || spend["unlimited"] != true) {
++			if ok && (spend["used"] != 1.25 || spend["unit"] != "USD" || spend["windowStart"] == nil || spend["unlimited"] != true) {
 +				t.Errorf("spend=%v", spend)
 +			}
 +		})
