@@ -9,7 +9,8 @@
     "scripts/vi/free-pi-test-isolation.patch",
     "scripts/vi/codex-version.patch",
     "scripts/vi/relay-direct-ping.patch",
-    "scripts/vi/workbuddy-stream.patch"
+    "scripts/vi/workbuddy-stream.patch",
+    "scripts/vi/account-models.patch"
   ],
   "files": [
     "internal/clientconfig/adapter.go",
