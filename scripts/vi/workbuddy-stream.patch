@@ -16,7 +16,7 @@ diff --git a/internal/proxy/executor/workbuddy_vi_test.go b/internal/proxy/execu
 new file mode 100644
 --- /dev/null
 +++ b/internal/proxy/executor/workbuddy_vi_test.go
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,48 @@
 +package executor
 +
 +import (
@@ -37,7 +37,8 @@ new file mode 100644
 +			return
 +		}
 +		w.Header().Set("Content-Type", "text/event-stream")
-+		_, _ = io.WriteString(w, `data: {"id":"chatcmpl-1","object":"chat.completion.chunk","model":"auto","choices":[{"index":0,"delta":{"role":"assistant","content":"Hello"},"finish_reason":null}]}
++		_, _ = io.WriteString(w, ": heartbeat\r\n\r\n"+`: heartbeat
++data: {"id":"chatcmpl-1","object":"chat.completion.chunk","model":"auto","choices":[{"index":0,"delta":{"role":"assistant","content":"Hello"},"finish_reason":null}]}
 +
 +data: {"id":"chatcmpl-1","object":"chat.completion.chunk","model":"auto","choices":[{"index":0,"delta":{"content":"!"},"finish_reason":"stop"}]}
 +
@@ -64,3 +65,21 @@ new file mode 100644
 +		t.Fatalf("expected one aggregated JSON reply, got %s", rec.Body.String())
 +	}
 +}
+diff --git a/internal/proxy/empty_success.go b/internal/proxy/empty_success.go
+--- a/internal/proxy/empty_success.go
++++ b/internal/proxy/empty_success.go
+@@ -59,6 +59,14 @@
+ // with `{`, so requiring an SSE prefix there cannot misfire on one.
+ func LooksLikeSSE(body []byte) bool {
+ 	trimmed := bytes.TrimLeft(body, " \t\r\n")
++	// SSE comments such as WorkBuddy heartbeats may precede the first field.
++	for len(trimmed) > 0 && trimmed[0] == ':' {
++		_, rest, ok := bytes.Cut(trimmed, []byte("\n"))
++		if !ok {
++			return false
++		}
++		trimmed = bytes.TrimLeft(rest, " \t\r\n")
++	}
+ 	return bytes.HasPrefix(trimmed, []byte("data:")) || bytes.HasPrefix(trimmed, []byte("event:"))
+ }
+ 
