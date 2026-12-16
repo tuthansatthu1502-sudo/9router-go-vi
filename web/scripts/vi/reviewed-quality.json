@@ -1772,5 +1772,8 @@
   "Checking models (": "Đang kiểm tra mô hình (",
   "Checking for new models.": "Đang kiểm tra mô hình mới.",
   "Fetching the model catalog.": "Đang tải danh mục mô hình.",
-  "Syncing models.": "Đang đồng bộ mô hình."
+  "Syncing models.": "Đang đồng bộ mô hình.",
+  "Port 1456 is in use; close the conflicting process and retry": "Cổng 1456 đang được dùng. Hãy đóng tiến trình đang dùng cổng này rồi thử lại.",
+  "No authorization code found in URL": "Không tìm thấy mã ủy quyền trong URL",
+  "Turn on turned-off accounts": "Bật các tài khoản đang tắt"
 }
