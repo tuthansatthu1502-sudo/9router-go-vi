@@ -84,11 +84,11 @@ printf '%s\n' '64 bytes from 192.0.2.1: icmp_seq=1 ttl=55 time=26.6 ms'
 	req = httptest.NewRequest(http.MethodPost, "/api/proxy-pools", bytes.NewReader(bodyBytes))
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
-	var tcpPool struct{ ID string }
-	if err := json.Unmarshal(rec.Body.Bytes(), &tcpPool); err != nil || tcpPool.ID == "" {
+	var tcpPool map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &tcpPool); err != nil || tcpPool["id"] == nil {
 		t.Fatalf("create TCP pool: %s", rec.Body.String())
 	}
-	req = httptest.NewRequest(http.MethodPost, "/api/proxy-pools/"+tcpPool.ID+"/test", nil)
+	req = httptest.NewRequest(http.MethodPost, "/api/proxy-pools/"+tcpPool["id"].(string)+"/test", nil)
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 	var tcpResult map[string]any
