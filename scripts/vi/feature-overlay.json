@@ -7,7 +7,8 @@
     "scripts/vi/opencode-api-selection.patch",
     "scripts/vi/opencode-settings.patch",
     "scripts/vi/free-pi-test-isolation.patch",
-    "scripts/vi/codex-version.patch"
+    "scripts/vi/codex-version.patch",
+    "scripts/vi/relay-direct-ping.patch"
   ],
   "files": [
     "internal/clientconfig/adapter.go",
@@ -35,6 +36,7 @@
     ".changes/18-vi-1.9.18-exp.10.md",
     ".changes/19-vi-1.9.18-exp.11.md",
     ".changes/20-vi-1.9.18.md",
-    ".changes/22-vi-1.9.19-exp.2.md"
+    ".changes/22-vi-1.9.19-exp.2.md",
+    ".changes/23-vi-relay-direct-ping.md"
   ]
 }

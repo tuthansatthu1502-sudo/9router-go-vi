@@ -8,6 +8,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os/exec"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -235,10 +238,6 @@ func (h *DashboardHandler) HandleTestProxyPool(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Upstream parity: relay-type pools (vercel/cloudflare/deno) are not HTTP
-	// proxies but plain HTTPS endpoints that forward based on x-relay-*
-	// headers. Dialing them via http.ProxyURL breaks with
-	// "malformed HTTP status code", so they get the upstream relay test.
 	if pool.IsEdgeRelay() {
 		h.testRelayPool(w, r, id, targetURL)
 		return
@@ -347,13 +346,12 @@ func (h *DashboardHandler) secondaryProbeURL() string {
 	return h.SecondaryProbeURL
 }
 
-// testRelayPool tests a deploy-relay pool (vercel/cloudflare/deno) the way
-// upstream does: a plain GET to the relay URL with x-relay-target and
-// x-relay-path headers (mirrors testVercelRelay in the Next.js dashboard).
+// pingRTT matches the reply from iputils and Android ping in the C locale.
+var pingRTT = regexp.MustCompile(`\btime[=<]([0-9]+(?:\.[0-9]+)?) ms`)
+
+// testRelayPool measures ICMP RTT to the configured relay host.
 func (h *DashboardHandler) testRelayPool(w http.ResponseWriter, r *http.Request, id, relayURL string) {
-	start := time.Now()
-	finish := func(ok bool, errStr string) {
-		latencyMs := time.Since(start).Milliseconds()
+	finish := func(ok bool, latencyMs int64, errStr string) {
 		status := "passed"
 		var lastError any
 		if !ok {
@@ -366,7 +364,6 @@ func (h *DashboardHandler) testRelayPool(w http.ResponseWriter, r *http.Request,
 			"lastTestedAt": time.Now().UTC().Format(time.RFC3339),
 			"lastError":    lastError,
 			"latency":      latencyMs,
-			"isActive":     ok,
 		})
 		body := map[string]any{"success": ok, "status": status, "latency": latencyMs}
 		if !ok {
@@ -375,37 +372,35 @@ func (h *DashboardHandler) testRelayPool(w http.ResponseWriter, r *http.Request,
 		handlerutil.WriteJSON(w, http.StatusOK, body)
 	}
 
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, relayURL, nil)
-	if err != nil {
-		finish(false, "invalid relay URL format")
+	parsed, err := url.Parse(relayURL)
+	if err != nil || parsed.Hostname() == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		finish(false, 0, "invalid relay URL format")
 		return
 	}
-	req.Header.Set("x-relay-target", "https://httpbin.org")
-	req.Header.Set("x-relay-path", "/get")
-	tr := &http.Transport{
-		DisableKeepAlives: true,
-	}
-	defer tr.CloseIdleConnections()
-	client := &http.Client{
-		Transport: tr,
-		Timeout:   10 * time.Second,
-	}
-	resp, err := client.Do(req)
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ping", "-n", "-c", "1", "-W", "2", "--", parsed.Hostname())
+	cmd.Env = append(cmd.Environ(), "LC_ALL=C")
+	output, err := cmd.Output()
 	if err != nil {
-		msg := err.Error()
-		var urlErr *url.Error
-		if errors.As(err, &urlErr) && urlErr.Timeout() {
-			msg = "Relay test timed out"
+		if errors.Is(err, exec.ErrNotFound) {
+			finish(false, 0, "ICMP ping command not found")
+		} else {
+			finish(false, 0, "Relay host did not reply to ICMP ping")
 		}
-		finish(false, msg)
 		return
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 400 {
-		finish(false, "relay test failed with status "+resp.Status)
+	match := pingRTT.FindSubmatch(output)
+	if match == nil {
+		finish(false, 0, "ICMP round-trip time not found")
 		return
 	}
-	finish(true, "")
+	ms, err := strconv.ParseFloat(string(match[1]), 64)
+	if err != nil {
+		finish(false, 0, "Invalid ICMP round-trip time")
+		return
+	}
+	finish(true, max(1, int64(ms+0.5)), "")
 }
 
 // poolProbeTransport returns the transport the pool test endpoint probes
