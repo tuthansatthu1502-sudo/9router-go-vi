@@ -50,10 +50,6 @@ diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/me
  		opts.HasCompactModel = true
  		opts.CompactModel = strings.TrimSpace(*req.CompactModel)
  	}
- 	if req.CompactModel != nil {
- 		opts.HasCompactModel = true
- 		opts.CompactModel = strings.TrimSpace(*req.CompactModel)
- 	}
 -	h.attachModelLimits(r.Context(), &opts, opts.Model, req.Tiers["fable"], req.Tiers["opus"], req.Tiers["sonnet"], req.Tiers["haiku"])
 +	models := []string{opts.Model, req.Tiers["fable"], req.Tiers["opus"], req.Tiers["sonnet"], req.Tiers["haiku"]}
 +	if adapter.ID() == "opencode" {
