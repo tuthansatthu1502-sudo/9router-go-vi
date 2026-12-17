@@ -10,6 +10,7 @@ diff --git a/web/src/api/types_cli.ts b/web/src/api/types_cli.ts
 +    subagentModel?: string
      tiers?: Record<string, string>
      autoCompactWindow?: string | number
+     compactModel?: string
 @@ -21,5 +24,7 @@ export interface CliToolSettingsApplyPayload {
    apiKey?: string
    model?: string
@@ -18,6 +19,8 @@ diff --git a/web/src/api/types_cli.ts b/web/src/api/types_cli.ts
 +  subagentModel?: string
    tiers?: Record<string, string>
    autoCompactWindow?: string
+   /** Claude-only: the model its conversation-compaction turns are served by. Empty removes the override. */
+   compactModel?: string
 diff --git a/web/src/components/cli-tools/CliToolConfigForm.svelte b/web/src/components/cli-tools/CliToolConfigForm.svelte
 --- a/web/src/components/cli-tools/CliToolConfigForm.svelte
 +++ b/web/src/components/cli-tools/CliToolConfigForm.svelte
