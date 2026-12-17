@@ -1,7 +1,7 @@
 diff --git a/web/src/api/types_cli.ts b/web/src/api/types_cli.ts
 --- a/web/src/api/types_cli.ts
 +++ b/web/src/api/types_cli.ts
-@@ -10,6 +10,9 @@ export interface CliToolSettingsResponse {
+@@ -10,5 +10,8 @@ export interface CliToolSettingsResponse {
      apiKey?: string
      hasApiKey?: boolean
      model?: string
@@ -10,8 +10,7 @@ diff --git a/web/src/api/types_cli.ts b/web/src/api/types_cli.ts
 +    subagentModel?: string
      tiers?: Record<string, string>
      autoCompactWindow?: string | number
-   }
-@@ -21,6 +24,8 @@ export interface CliToolSettingsApplyPayload {
+@@ -21,5 +24,7 @@ export interface CliToolSettingsApplyPayload {
    apiKey?: string
    model?: string
    models?: unknown[]
@@ -19,7 +18,6 @@ diff --git a/web/src/api/types_cli.ts b/web/src/api/types_cli.ts
 +  subagentModel?: string
    tiers?: Record<string, string>
    autoCompactWindow?: string
- }
 diff --git a/web/src/components/cli-tools/CliToolConfigForm.svelte b/web/src/components/cli-tools/CliToolConfigForm.svelte
 --- a/web/src/components/cli-tools/CliToolConfigForm.svelte
 +++ b/web/src/components/cli-tools/CliToolConfigForm.svelte
@@ -96,7 +94,7 @@ diff --git a/web/src/components/cli-tools/CliToolConfigForm.svelte b/web/src/com
 +          bind:models={openCodeModels}
 +          bind:activeModel={openCodeActiveModel}
 +          bind:subagentModel={openCodeSubagentModel}
-+          disabled={applying || resetting}
++          disabled={applying || resetting || compactModelError !== ''}
 +        />
        {:else}
          <!-- GENERIC CLI TOOLS MODEL SELECTOR (Codex, OpenCode, Droid, Cline, Pi, OMP...) -->
@@ -106,6 +104,6 @@ diff --git a/web/src/components/cli-tools/CliToolConfigForm.svelte b/web/src/com
            type="button"
            onclick={handleApply}
 +          data-testid="cli-tool-apply"
-           disabled={applying || resetting}
+           disabled={applying || resetting || compactModelError !== ''}
            class="w-full sm:w-auto flex items-center justify-center gap-1.5 px-5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-md transition cursor-pointer disabled:opacity-50"
          >
