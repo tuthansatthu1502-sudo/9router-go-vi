@@ -44,10 +44,11 @@ diff --git a/web/src/components/connections/ProviderModelsSection.svelte b/web/s
 diff --git a/web/src/lib/models.ts b/web/src/lib/models.ts
 --- a/web/src/lib/models.ts
 +++ b/web/src/lib/models.ts
-@@ -203,4 +203,16 @@
+@@ -203,4 +203,17 @@
  
  export const BUILTIN_MODELS_BY_PROVIDER: Record<string, ProviderModel[]> = {
 +  "chatgpt": [
++    { "id": "gpt-6.3-astra" },
 +    { "id": "gpt-6.2-sol" },
 +    { "id": "gpt-6.2-astra" },
 +    { "id": "gpt-6.1-sol" },
