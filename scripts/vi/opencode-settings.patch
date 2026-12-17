@@ -14,7 +14,7 @@ diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/me
  
  	json "encoding/json/v2"
  
-@@ -34,6 +36,9 @@
+@@ -34,5 +36,8 @@
  	BaseURL           string            `json:"baseUrl"`
  	APIKey            string            `json:"apiKey"`
  	Model             string            `json:"model"`
@@ -23,7 +23,6 @@ diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/me
 +	SubagentModel     string            `json:"subagentModel"`
  	Tiers             map[string]string `json:"tiers"`
  	AutoCompactWindow string            `json:"autoCompactWindow"`
- }
 @@ -169,6 +174,12 @@
  	}
  	if len(current) > 0 {
@@ -37,7 +36,7 @@ diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/me
  	}
  	handlerutil.WriteJSON(w, http.StatusOK, resp)
  }
-@@ -213,14 +224,42 @@
+@@ -213,18 +224,46 @@
  		BaseURL:           baseURL,
  		APIKey:            resolveCLIKey(h.repo, req.APIKey, nil),
  		Model:             strings.TrimSpace(req.Model),
@@ -46,6 +45,10 @@ diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/me
 +		SubagentModel:     strings.TrimSpace(req.SubagentModel),
  		Tiers:             req.Tiers,
  		AutoCompactWindow: strings.TrimSpace(req.AutoCompactWindow),
+ 	}
+ 	if req.CompactModel != nil {
+ 		opts.HasCompactModel = true
+ 		opts.CompactModel = strings.TrimSpace(*req.CompactModel)
  	}
 -	h.attachModelLimits(r.Context(), &opts, opts.Model, req.Tiers["fable"], req.Tiers["opus"], req.Tiers["sonnet"], req.Tiers["haiku"])
 +	models := []string{opts.Model, req.Tiers["fable"], req.Tiers["opus"], req.Tiers["sonnet"], req.Tiers["haiku"]}
