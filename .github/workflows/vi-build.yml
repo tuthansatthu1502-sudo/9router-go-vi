@@ -7,7 +7,7 @@ on:
         type: string
         default: ''
       publish:
-        description: Publish a private release after all checks pass
+        description: Publish to GitHub Releases after all checks pass
         type: boolean
         default: true
 permissions:
@@ -32,41 +32,17 @@ jobs:
         env:
           SOURCE_TAG: ${{ inputs.source_tag }}
         run: python3 scripts/vi/prepare-source.py
-      - name: Check already published build
-        id: existing
-        env:
-          UPSTREAM_TAG: ${{ steps.source.outputs.tag }}
-        run: |
-          python3 - <<'PY'
-          import json, os, subprocess
-          found = False
-          if os.environ['GITHUB_EVENT_NAME'] == 'schedule':
-              releases = json.loads(subprocess.check_output(['gh', 'api', 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/releases?per_page=10']))
-              for release in releases:
-                  if release['draft']:
-                      continue
-                  marker = 'Source: ' + os.environ['UPSTREAM_TAG'] + '\nOverlay: ' + os.environ['GITHUB_SHA']
-                  if marker in (release.get('body') or ''):
-                      found = True
-                      break
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
-              f.write('skip=' + str(found).lower() + '\n')
-          PY
       - uses: oven-sh/setup-bun@v2
-        if: steps.existing.outputs.skip != 'true'
         with:
           bun-version: 1.4.2
       - uses: actions/setup-go@v5
-        if: steps.existing.outputs.skip != 'true'
         with:
           go-version-file: vi-source/go.mod
           cache-dependency-path: vi-source/go.sum
       - name: Install frontend dependencies
-        if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source/web
         run: bun install --frozen-lockfile
       - name: Verify catalogue coverage and localization invariants
-        if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source/web
         run: |
           bun scripts/vi/extract.mjs --check
@@ -74,10 +50,8 @@ jobs:
           bun test src scripts
           bun run ratchet:svelte || { bun run check:svelte; exit 1; }
       - name: Verify installer refuses invalid releases
-        if: steps.existing.outputs.skip != 'true'
         run: python3 -m unittest discover -s scripts/vi -p 'test_*.py' -v
       - name: Build English reference
-        if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
         env:
           VI_LOCALE: en
@@ -89,7 +63,6 @@ jobs:
           cd ..
           go build -trimpath -ldflags="-s -w -X 9router/proxy/internal/updater.CurrentVersion=${BUILD_VERSION} -X 9router/proxy/internal/updater.DefaultUpdateURL= -X 9router/proxy/internal/updater.DefaultGitHubRepo=" -o 9router-go-en ./cmd/9router-go/
       - name: Build Vietnamese distribution
-        if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
         env:
           BUILD_VERSION: ${{ steps.source.outputs.version }}
@@ -102,14 +75,12 @@ jobs:
           go build -trimpath -ldflags="-s -w -X 9router/proxy/internal/updater.CurrentVersion=${BUILD_VERSION} -X 9router/proxy/internal/updater.DefaultUpdateURL= -X 9router/proxy/internal/updater.DefaultGitHubRepo=" -o 9router-go-linux-amd64 ./cmd/9router-go/
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w -X 9router/proxy/internal/updater.CurrentVersion=${BUILD_VERSION} -X 9router/proxy/internal/updater.DefaultUpdateURL= -X 9router/proxy/internal/updater.DefaultGitHubRepo=" -o 9router-go-linux-arm64 ./cmd/9router-go/
       - name: Go unit and real-router integration tests
-        if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
         run: |
           go test -count=25 -run '^TestModelCapsOverrideIgnoresSupersededReload$' ./internal/providers
           go test -timeout 12m ./...
           go test -timeout 8m -tags=integration ./internal/integration/...
       - name: Install browser and run real-binary smoke tests
-        if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source/web
         run: |
           bunx playwright install --with-deps chromium
@@ -119,7 +90,6 @@ jobs:
           CAPTURE_SCREENSHOTS=1 E2E_GATEWAY_BINARY="$PWD/../9router-go-en" E2E_SHOTS="$PWD/vi-report" bun test e2e/modelsVisibility.test.ts e2e/combosNamedCustomModel.test.ts e2e/probeStaleStatus.test.ts
           cp ../docs/screenshots/probe-stale-status-{before,after}.png vi-report/
       - name: Package verified build
-        if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
         env:
           RUN_NUMBER: ${{ github.run_number }}
@@ -138,11 +108,10 @@ jobs:
           Path('vi-notes.md').write_text('Bản 9router-go với giao diện tiếng Việt.\n\nNguồn upstream: ' + provenance['upstream_tag'] + '\nMã commit mod Việt hóa: ' + provenance['overlay_sha'] + '\n\nĐã vượt qua kiểm tra danh mục bản dịch, biến chèn, frontend, Svelte, Go, tích hợp router và mở dashboard bằng Chromium.\n\n' + ('Bản nền upstream là bản thử nghiệm; bản này giữ nguyên tính chất thử nghiệm đó.\n' if provenance['upstream_prerelease'] else '') + '\nCập nhật máy đang cài qua `9router-go update`; không dùng bộ cập nhật gốc vì sẽ mất bản Việt hóa.\n')
           PY
       - name: Add localized changelog fragments to release notes
-        if: steps.existing.outputs.skip != 'true'
         working-directory: vi-source
         run: python3 ../scripts/vi/release_notes.py --notes vi-notes.md --provenance vi-provenance.json
       - uses: actions/upload-artifact@v4
-        if: always() && steps.existing.outputs.skip != 'true'
+        if: always()
         with:
           name: vietnamese-build-evidence
           path: |
@@ -154,11 +123,13 @@ jobs:
             vi-source/9router-go-linux-arm64
             vi-source/SHA256SUMS.txt
           retention-days: 14
-      - name: Publish private tested distribution
-        if: steps.existing.outputs.skip != 'true' && (github.event_name == 'schedule' || inputs.publish)
+      - name: Publish tested Vietnamese release
+        if: inputs.publish
         working-directory: vi-source
         run: |
           TAG="$(python3 -c 'import json; print(json.load(open("vi-build.json"))["release_tag"])')"
+          PRERELEASE="$(python3 -c 'import json; value = json.load(open("vi-build.json"))["upstream_prerelease"]; assert isinstance(value, bool); print(str(value).lower())')"
+          sha256sum --strict --check SHA256SUMS.txt
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "9router-go $(cat VERSION) · Tiếng Việt" --notes-file vi-notes.md
           for asset in 9router-go-linux-amd64 9router-go-linux-arm64 SHA256SUMS.txt vi-build.json; do
             for attempt in 1 2 3; do
@@ -167,8 +138,8 @@ jobs:
               sleep 5
             done
           done
-          if [ "$(gh repo view "$GITHUB_REPOSITORY" --json isPrivate --jq .isPrivate)" = "true" ]; then
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          if [ "$PRERELEASE" = true ]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
           else
-            echo "Repository is public; keeping the tested release as a private draft."
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
           fi
