@@ -130,7 +130,7 @@ def main():
     parser.add_argument('--check', action='store_true', help='Chỉ kiểm tra, không cài đặt')
     parser.add_argument('--request-build', action='store_true', help='Yêu cầu Actions kiểm tra và build bản upstream mới nhất')
     parser.add_argument('--version', action='store_true', help='Hiện phiên bản Việt hóa đang cài')
-    parser.add_argument('--release-tag', help='Cài đúng release đã phát hành và xác minh')
+    parser.add_argument('--release-tag', help='Cài đúng release đã xác minh, kể cả bản nháp riêng tư')
     options = parser.parse_args()
     config = json.loads(CONFIG.read_text())
     repo, service, port = config['repository'], config['service'], config['port']
@@ -156,8 +156,9 @@ def main():
     if options.release_tag:
         if not valid_release_tag(options.release_tag):
             raise RuntimeError('Tag phát hành Việt hóa không hợp lệ')
+        # Draft releases are visible in the authenticated list, not by-tag.
         releases = json.loads(command(['gh', 'api', f'repos/{repo}/releases?per_page=100']))
-        releases = [release for release in releases if not release['draft'] and release['tag_name'] == options.release_tag]
+        releases = [release for release in releases if release['tag_name'] == options.release_tag]
         if not releases:
             raise RuntimeError('Không tìm thấy release đã xác minh trong tài khoản hiện tại')
     else:
