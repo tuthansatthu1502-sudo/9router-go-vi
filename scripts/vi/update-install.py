@@ -4,6 +4,7 @@ import argparse
 import fcntl
 import hashlib
 import json
+import re
 import os
 import platform
 import shlex
@@ -120,20 +121,24 @@ def restart_gateway(service):
     raise RuntimeError('longbox-supervise chưa khởi động lại 9Router')
 
 
+def valid_release_tag(tag):
+    return bool(re.fullmatch(r'(?:[1-9][0-9]*\.(?:0|[1-9][0-9]*)|vi-[A-Za-z0-9.+-]+)', tag))
+
+
 def main():
     parser = argparse.ArgumentParser(description='Cập nhật 9router-go kèm bản Việt hóa đã kiểm thử')
     parser.add_argument('--check', action='store_true', help='Chỉ kiểm tra, không cài đặt')
     parser.add_argument('--request-build', action='store_true', help='Yêu cầu Actions kiểm tra và build bản upstream mới nhất')
     parser.add_argument('--version', action='store_true', help='Hiện phiên bản Việt hóa đang cài')
-    parser.add_argument('--release-tag', help='Cài đúng release đã xác minh, kể cả bản nháp riêng tư')
+    parser.add_argument('--release-tag', help='Cài đúng release đã phát hành và xác minh')
     options = parser.parse_args()
     config = json.loads(CONFIG.read_text())
     repo, service, port = config['repository'], config['service'], config['port']
     manifest_path = Path('/usr/local/share/9router-go-vi/vi-build.json')
     if options.version:
         data = json.loads(manifest_path.read_text())
-        print('9router-go version ' + data['upstream_tag'][1:] + ' (linux/' + binary_name().rsplit('-', 1)[1] + ') · Tiếng Việt')
-        print('Bản build: ' + data['release_tag'])
+        print('9router-go version ' + (data['release_tag'] if re.fullmatch(r'[0-9]+\.[0-9]+', data['release_tag']) else data['upstream_tag'][1:]) + ' (linux/' + binary_name().rsplit('-', 1)[1] + ') · Tiếng Việt')
+        print('Bản build: ' + data['release_tag'] + ' · Upstream: ' + data['upstream_tag'])
         print('Cập nhật kèm Việt hóa: 9router-go update')
         return
     os.environ['GH_CONFIG_DIR'] = config['gh_config_dir']
@@ -149,16 +154,15 @@ def main():
         subprocess.run(['gh', 'workflow', 'run', 'vi-build.yml', '--repo', repo, '--ref', 'main'], check=True)
         print('Đã yêu cầu GitHub Actions build bản mới kèm tiếng Việt. Chỉ bản vượt kiểm thử mới được cài.')
     if options.release_tag:
-        if not options.release_tag.startswith('vi-') or '/' in options.release_tag:
+        if not valid_release_tag(options.release_tag):
             raise RuntimeError('Tag phát hành Việt hóa không hợp lệ')
-        # Draft releases are visible in the authenticated list, not by-tag.
         releases = json.loads(command(['gh', 'api', f'repos/{repo}/releases?per_page=100']))
-        releases = [release for release in releases if release['tag_name'] == options.release_tag]
+        releases = [release for release in releases if not release['draft'] and release['tag_name'] == options.release_tag]
         if not releases:
             raise RuntimeError('Không tìm thấy release đã xác minh trong tài khoản hiện tại')
     else:
         releases = json.loads(command(['gh', 'api', f'repos/{repo}/releases?per_page=30']))
-        releases = [r for r in releases if not r['draft'] and r['tag_name'].startswith('vi-')]
+        releases = [r for r in releases if not r['draft'] and valid_release_tag(r['tag_name'])]
     if not releases:
         print('Chưa có bản Việt hóa đã kiểm thử để cài; giữ nguyên bản hiện tại.')
         return

@@ -6,10 +6,6 @@ on:
         description: Published upstream tag (empty selects newest release including experimental)
         type: string
         default: ''
-      publish:
-        description: Publish to GitHub Releases after all checks pass
-        type: boolean
-        default: true
 permissions:
   contents: write
 concurrency:
@@ -91,16 +87,26 @@ jobs:
           cp ../docs/screenshots/probe-stale-status-{before,after}.png vi-report/
       - name: Package verified build
         working-directory: vi-source
-        env:
-          RUN_NUMBER: ${{ github.run_number }}
         run: |
           python3 - <<'PY'
-          import hashlib, json, os
+          import hashlib, json, os, re, subprocess
           from pathlib import Path
           provenance = json.loads(Path('vi-provenance.json').read_text())
           binary = Path('9router-go-linux-amd64')
           provenance.update(binary=binary.name, sha256=hashlib.sha256(binary.read_bytes()).hexdigest(), checks=['catalogue','interpolation','frontend-tests','svelte-ratchet','english-build','vietnamese-build','go-tests','integration','browser-smoke'])
-          provenance['release_tag'] = 'vi-' + provenance['upstream_tag'][1:] + '-r' + os.environ['RUN_NUMBER']
+          releases = json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp',
+              'repos/' + os.environ['GITHUB_REPOSITORY'] + '/releases?per_page=100']))
+          versioned = [tuple(map(int, r['tag_name'].split('.'))) for page in releases for r in page
+                       if not r['draft'] and re.fullmatch(r'[1-9][0-9]*\.(0|[1-9][0-9]*)', r['tag_name'])]
+          major, minor = max(versioned, default=(1, 0))
+          if provenance['upstream_prerelease']:
+              exp = re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+-exp\.([1-9][0-9]*)', provenance['upstream_tag'])
+              if not exp or int(exp[1]) <= minor:
+                  raise SystemExit('Experimental source must advance the current release series')
+              minor = int(exp[1])
+          else:
+              major, minor = major + 1, 0
+          provenance['release_tag'] = f'{major}.{minor}' 
           arm64 = Path('9router-go-linux-arm64')
           provenance['binaries'] = {binary.name: provenance['sha256'], arm64.name: hashlib.sha256(arm64.read_bytes()).hexdigest()}
           Path('vi-build.json').write_text(json.dumps(provenance, indent=2) + '\n')
@@ -124,13 +130,12 @@ jobs:
             vi-source/SHA256SUMS.txt
           retention-days: 14
       - name: Publish tested Vietnamese release
-        if: inputs.publish
         working-directory: vi-source
         run: |
           TAG="$(python3 -c 'import json; print(json.load(open("vi-build.json"))["release_tag"])')"
           PRERELEASE="$(python3 -c 'import json; value = json.load(open("vi-build.json"))["upstream_prerelease"]; assert isinstance(value, bool); print(str(value).lower())')"
           sha256sum --strict --check SHA256SUMS.txt
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "9router-go $(cat VERSION) · Tiếng Việt" --notes-file vi-notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "9router-go $TAG · Tiếng Việt" --notes-file vi-notes.md
           for asset in 9router-go-linux-amd64 9router-go-linux-arm64 SHA256SUMS.txt vi-build.json; do
             for attempt in 1 2 3; do
               if gh release upload "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --clobber; then break; fi
