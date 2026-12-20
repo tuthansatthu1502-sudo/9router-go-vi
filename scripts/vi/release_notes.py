@@ -40,7 +40,7 @@ def previous_overlay(repository):
     candidates = [
         release for release in releases
         if not release["draft"]
-        and release["tag_name"].startswith("vi-")
+        and (release["tag_name"].startswith("vi-") or re.fullmatch(r"[1-9][0-9]*\.(?:0|[1-9][0-9]*)", release["tag_name"]))
         and release.get("published_at")
         and any(asset["name"] == "vi-build.json" for asset in release.get("assets", []))
     ]
