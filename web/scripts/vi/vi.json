@@ -3924,5 +3924,6 @@
   "This account is turned off. The quota shown is the last one read __VI_EXPR_0__; it is not being refreshed while the account is off.": "Tài khoản đang tắt. Hạn mức hiển thị là kết quả lần kiểm tra gần nhất __VI_EXPR_0__; kết quả không được làm mới khi tài khoản tắt.",
   "This account is turned off. The quota shown was read __VI_EXPR_0__; it is not being refreshed while the account is off.": "Tài khoản đang tắt. Hạn mức hiển thị được ghi nhận __VI_EXPR_0__; kết quả không được làm mới khi tài khoản tắt.",
   "This reading is stale — the account is turned off, so it can't be refreshed until turned back on.": "Kết quả đã cũ. Bật lại tài khoản để làm mới hạn mức.",
-  "Suggestions are the model IDs the gateway can route right now. Writes to the client's official config file.": "Danh sách gợi ý gồm các ID mô hình mà gateway hiện có thể định tuyến. Cấu hình sẽ được ghi vào tệp cấu hình chính thức của ứng dụng khách."
+  "Suggestions are the model IDs the gateway can route right now. Writes to the client's official config file.": "Danh sách gợi ý gồm các ID mô hình mà gateway hiện có thể định tuyến. Cấu hình sẽ được ghi vào tệp cấu hình chính thức của ứng dụng khách.",
+  "Require API Key:": "Yêu cầu khóa API:"
 }

@@ -104,6 +104,14 @@ class ReleaseValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'Không tìm thấy release'):
             self.run_case(check=True, release_tag='vi-missing-r1')
 
+    def test_stable_suffix_release_tag_is_supported(self):
+        self.run_case(lambda m: m.update(release_tag='1.9-stable'), check=True,
+                      release_tag='1.9-stable', releases=[
+                          {'tag_name': '1.9-stable', 'draft': False,
+                           'published_at': '2026-12-23T00:00:00Z'},
+                      ])
+        self.assertFalse(installer.valid_release_tag('1.9-beta'))
+
 
 class LongboxRestartTests(unittest.TestCase):
     def setUp(self):
