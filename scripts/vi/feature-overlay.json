@@ -10,7 +10,9 @@
     "scripts/vi/codex-version.patch",
     "scripts/vi/relay-direct-ping.patch",
     "scripts/vi/workbuddy-stream.patch",
-    "scripts/vi/account-models.patch"
+    "scripts/vi/account-models.patch",
+    "scripts/vi/upstream-3026-stream-recovery.patch",
+    "scripts/vi/upstream-3027-media-test-db.patch"
   ],
   "files": [
     "internal/clientconfig/adapter.go",
