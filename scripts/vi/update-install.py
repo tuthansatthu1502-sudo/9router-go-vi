@@ -122,7 +122,7 @@ def restart_gateway(service):
 
 
 def valid_release_tag(tag):
-    return bool(re.fullmatch(r'(?:[1-9][0-9]*\.(?:0|[1-9][0-9]*)|vi-[A-Za-z0-9.+-]+)', tag))
+    return bool(re.fullmatch(r'(?:[1-9][0-9]*\.(?:0|[1-9][0-9]*)(?:-stable)?|vi-[A-Za-z0-9.+-]+)', tag))
 
 
 def main():
@@ -137,7 +137,7 @@ def main():
     manifest_path = Path('/usr/local/share/9router-go-vi/vi-build.json')
     if options.version:
         data = json.loads(manifest_path.read_text())
-        print('9router-go version ' + (data['release_tag'] if re.fullmatch(r'[0-9]+\.[0-9]+', data['release_tag']) else data['upstream_tag'][1:]) + ' (linux/' + binary_name().rsplit('-', 1)[1] + ') · Tiếng Việt')
+        print('9router-go version ' + (data['release_tag'] if re.fullmatch(r'[0-9]+\.[0-9]+(?:-stable)?', data['release_tag']) else data['upstream_tag'][1:]) + ' (linux/' + binary_name().rsplit('-', 1)[1] + ') · Tiếng Việt')
         print('Bản build: ' + data['release_tag'] + ' · Upstream: ' + data['upstream_tag'])
         print('Cập nhật kèm Việt hóa: 9router-go update')
         return
