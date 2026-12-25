@@ -1,7 +1,8 @@
 diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/media/cli_tool_settings.go
+index 4acbf8fd..20fffea5 100644
 --- a/internal/handlers/media/cli_tool_settings.go
 +++ b/internal/handlers/media/cli_tool_settings.go
-@@ -3,10 +3,12 @@
+@@ -3,10 +3,12 @@ package media
  import (
  	"context"
  	"errors"
@@ -14,7 +15,7 @@ diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/me
  
  	json "encoding/json/v2"
  
-@@ -34,5 +36,8 @@
+@@ -31,6 +33,9 @@ type cliToolSettingsRequest struct {
  	BaseURL           string            `json:"baseUrl"`
  	APIKey            string            `json:"apiKey"`
  	Model             string            `json:"model"`
@@ -23,7 +24,8 @@ diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/me
 +	SubagentModel     string            `json:"subagentModel"`
  	Tiers             map[string]string `json:"tiers"`
  	AutoCompactWindow string            `json:"autoCompactWindow"`
-@@ -169,6 +174,12 @@
+ 	// CompactModel is the Claude-only model its conversation-compaction turns
+@@ -158,6 +163,12 @@ func (h *CLIToolHandler) HandleCLIToolGet(w http.ResponseWriter, r *http.Request
  	}
  	if len(current) > 0 {
  		resp["currentConfig"] = current
@@ -36,7 +38,7 @@ diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/me
  	}
  	handlerutil.WriteJSON(w, http.StatusOK, resp)
  }
-@@ -213,18 +224,46 @@
+@@ -206,6 +217,9 @@ func (h *CLIToolHandler) HandleCLIToolPost(w http.ResponseWriter, r *http.Reques
  		BaseURL:           baseURL,
  		APIKey:            resolveCLIKey(h.repo, req.APIKey, nil),
  		Model:             strings.TrimSpace(req.Model),
@@ -46,7 +48,7 @@ diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/me
  		Tiers:             req.Tiers,
  		AutoCompactWindow: strings.TrimSpace(req.AutoCompactWindow),
  	}
- 	if req.CompactModel != nil {
+@@ -213,12 +227,37 @@ func (h *CLIToolHandler) HandleCLIToolPost(w http.ResponseWriter, r *http.Reques
  		opts.HasCompactModel = true
  		opts.CompactModel = strings.TrimSpace(*req.CompactModel)
  	}
@@ -78,13 +80,14 @@ diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/me
 +		}
  		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
  		return
-+	}
+ 	}
 +	if adapter.ID() == "opencode" && result.Changed {
 +		reloadOpenCodeServer(r.Context(), opts)
- 	}
++	}
  	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
  		"success": true,
-@@ -264,6 +303,9 @@
+ 		"tool":    adapter.ID(),
+@@ -260,6 +299,9 @@ func (h *CLIToolHandler) HandleCLIToolDelete(w http.ResponseWriter, r *http.Requ
  		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
  		return
  	}
@@ -94,12 +97,10 @@ diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/me
  	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
  		"success": true,
  		"tool":    adapter.ID(),
-@@ -271,6 +313,29 @@
- 		"backups": result.Backups,
- 		"message": "Settings reset",
+@@ -269,6 +311,29 @@ func (h *CLIToolHandler) HandleCLIToolDelete(w http.ResponseWriter, r *http.Requ
  	})
-+}
-+
+ }
+ 
 +// reloadOpenCodeServer asks a running local OpenCode daemon to reload its
 +// configuration after opencode.json changes on disk.
 +func reloadOpenCodeServer(ctx context.Context, opts clientconfig.Options) {
@@ -121,11 +122,27 @@ diff --git a/internal/handlers/media/cli_tool_settings.go b/internal/handlers/me
 +	reloadCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 +	defer cancel()
 +	_ = exec.CommandContext(reloadCtx, bin, "reload", "--server", "http://127.0.0.1:4096").Run()
- }
- 
- // optionsFromQuery builds the read-only options GET needs: a caller may point
++}
++
+ func optionsFromQuery(r *http.Request) clientconfig.Options {
+ 	q := r.URL.Query()
+ 	return clientconfig.Options{
+diff --git a/internal/handlers/media/cli_tool_settings_test.go b/internal/handlers/media/cli_tool_settings_test.go
+index 552c635e..682ab72d 100644
+--- a/internal/handlers/media/cli_tool_settings_test.go
++++ b/internal/handlers/media/cli_tool_settings_test.go
+@@ -396,7 +396,7 @@ func TestCLIToolPostResolvesMissingKeyToTheFirstActiveKey(t *testing.T) {
+ 		want string
+ 	}{
+ 		{name: "crush writes the active key", id: "crush", body: `{"baseUrl":"http://x"}`, want: "sk-active"},
+-		{name: "opencode writes the active key", id: "opencode", body: `{"baseUrl":"http://x"}`, want: "sk-active"},
++		{name: "opencode writes the active key", id: "opencode", body: `{"baseUrl":"http://x","models":["oc/model-a"]}`, want: "sk-active"},
+ 		{name: "kilo writes the active key", id: "kilo", body: `{"baseUrl":"http://x"}`, want: "sk-active"},
+ 		{name: "the placeholder is replaced", id: "crush", body: `{"baseUrl":"http://x","apiKey":"sk_9router"}`, want: "sk-active"},
+ 		{name: "a caller key wins", id: "crush", body: `{"baseUrl":"http://x","apiKey":"sk-caller"}`, want: "sk-caller"},
 diff --git a/internal/handlers/media/opencode_selection_test.go b/internal/handlers/media/opencode_selection_test.go
 new file mode 100644
+index 00000000..a48dbf7e
 --- /dev/null
 +++ b/internal/handlers/media/opencode_selection_test.go
 @@ -0,0 +1,58 @@
@@ -187,15 +204,3 @@ new file mode 100644
 +	post(`{"baseUrl":"http://localhost","models":[" "]}`, http.StatusBadRequest)
 +	post(`{"baseUrl":"http://localhost"}`, http.StatusBadRequest)
 +}
-diff --git a/internal/handlers/media/cli_tool_settings_test.go b/internal/handlers/media/cli_tool_settings_test.go
---- a/internal/handlers/media/cli_tool_settings_test.go
-+++ b/internal/handlers/media/cli_tool_settings_test.go
-@@ -396,7 +396,7 @@
- 		want string
- 	}{
- 		{name: "crush writes the active key", id: "crush", body: `{"baseUrl":"http://x"}`, want: "sk-active"},
--		{name: "opencode writes the active key", id: "opencode", body: `{"baseUrl":"http://x"}`, want: "sk-active"},
-+		{name: "opencode writes the active key", id: "opencode", body: `{"baseUrl":"http://x","models":["oc/model-a"]}`, want: "sk-active"},
- 		{name: "kilo writes the active key", id: "kilo", body: `{"baseUrl":"http://x"}`, want: "sk-active"},
- 		{name: "the placeholder is replaced", id: "crush", body: `{"baseUrl":"http://x","apiKey":"sk_9router"}`, want: "sk-active"},
- 		{name: "a caller key wins", id: "crush", body: `{"baseUrl":"http://x","apiKey":"sk-caller"}`, want: "sk-caller"},

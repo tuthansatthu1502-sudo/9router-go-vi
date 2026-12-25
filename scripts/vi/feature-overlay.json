@@ -1,5 +1,5 @@
 {
-  "base_commit": "9763d8c6597a8f97b76c815eb348356377f6cffd",
+  "base_commit": "2712e47b9b41f492d55479452da30769432936b8",
   "patches": [
     "scripts/vi/provider-quota-windows.patch",
     "scripts/vi/model-caps-reload.patch",
@@ -10,9 +10,7 @@
     "scripts/vi/codex-version.patch",
     "scripts/vi/relay-direct-ping.patch",
     "scripts/vi/workbuddy-stream.patch",
-    "scripts/vi/account-models.patch",
-    "scripts/vi/upstream-3026-stream-recovery.patch",
-    "scripts/vi/upstream-3027-media-test-db.patch"
+    "scripts/vi/account-models.patch"
   ],
   "files": [
     "internal/clientconfig/adapter.go",

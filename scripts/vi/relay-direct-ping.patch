@@ -1,25 +1,26 @@
 diff --git a/internal/handlers/dashboard/proxypools.go b/internal/handlers/dashboard/proxypools.go
+index 179ff646..e5e1409e 100644
 --- a/internal/handlers/dashboard/proxypools.go
 +++ b/internal/handlers/dashboard/proxypools.go
-@@ -228,10 +228,10 @@
+@@ -217,10 +217,10 @@ func (h *DashboardHandler) HandleTestProxyPool(w http.ResponseWriter, r *http.Re
  		return
  	}
  
 -	ok, latencyMs, errStr := h.probeProxyPoolOutcome(r.Context(), id)
 -	h.persistProxyPoolHealth(id, ok, latencyMs, errStr)
--
--	body := map[string]any{"success": ok, "status": statusOf(ok), "latency": latencyMs}
 +	ok, latencyMs, errStr, method := h.probeProxyPoolOutcome(r.Context(), id)
 +	h.persistProxyPoolHealth(id, ok, latencyMs, errStr, method)
-+
+ 
+-	body := map[string]any{"success": ok, "status": statusOf(ok), "latency": latencyMs}
 +	body := map[string]any{"success": ok, "status": statusOf(ok), "latency": latencyMs, "latencyMethod": method}
  	if !ok {
  		body["error"] = errStr
  	}
 diff --git a/internal/handlers/dashboard/proxypools_healthcheck.go b/internal/handlers/dashboard/proxypools_healthcheck.go
+index 432b34ab..62d99e27 100644
 --- a/internal/handlers/dashboard/proxypools_healthcheck.go
 +++ b/internal/handlers/dashboard/proxypools_healthcheck.go
-@@ -2,9 +2,12 @@
+@@ -2,9 +2,12 @@ package dashboard
  
  import (
  	"context"
@@ -33,7 +34,7 @@ diff --git a/internal/handlers/dashboard/proxypools_healthcheck.go b/internal/ha
  	"sync"
  	"time"
  
-@@ -187,8 +190,8 @@
+@@ -158,8 +161,8 @@ func (h *DashboardHandler) runProxyPoolHealthChecks(targets []proxyPoolHealthTar
  			sem <- struct{}{}
  			defer func() { <-sem }()
  
@@ -44,10 +45,10 @@ diff --git a/internal/handlers/dashboard/proxypools_healthcheck.go b/internal/ha
  			status := "passed"
  			if !ok {
  				status = "failed"
-@@ -214,28 +217,24 @@
- //
- // A pool that cannot be read or carries no URL reports a failure with the
- // reason, matching what the single-pool endpoint answers.
+@@ -177,28 +180,24 @@ func (h *DashboardHandler) runProxyPoolHealthChecks(targets []proxyPoolHealthTar
+ 	wg.Wait()
+ }
+ 
 -func (h *DashboardHandler) probeProxyPoolOutcome(ctx context.Context, id string) (ok bool, latencyMs int64, errStr string) {
 +func (h *DashboardHandler) probeProxyPoolOutcome(ctx context.Context, id string) (ok bool, latencyMs int64, errStr, method string) {
  	pool, err := h.Repo.GetProxyPool(id)
@@ -59,15 +60,13 @@ diff --git a/internal/handlers/dashboard/proxypools_healthcheck.go b/internal/ha
  	targetURL := pool.NextURL()
  	if targetURL == "" {
 -		return false, 0, "no proxy URLs configured"
--	}
--
++		return false, 0, "no proxy URLs configured", ""
+ 	}
+ 
 -	// Upstream parity: relay-type pools (vercel/cloudflare/deno) are not HTTP
 -	// proxies but plain HTTPS endpoints that forward based on x-relay-*
 -	// headers. Dialing them via http.ProxyURL breaks with
 -	// "malformed HTTP status code", so they get the upstream relay test.
-+		return false, 0, "no proxy URLs configured", ""
-+	}
-+
  	if pool.IsEdgeRelay() {
  		return h.probeRelayPool(ctx, targetURL)
  	}
@@ -79,7 +78,7 @@ diff --git a/internal/handlers/dashboard/proxypools_healthcheck.go b/internal/ha
  	}
  	defer tr.CloseIdleConnections()
  	client := &http.Client{
-@@ -249,52 +248,64 @@
+@@ -212,52 +211,64 @@ func (h *DashboardHandler) probeProxyPoolOutcome(ctx context.Context, id string)
  	// outcome, so a slow primary failure never inflates a fast fallback.
  	ok, latencyMs, primaryErr := probeViaProxy(ctx, client, h.primaryProbeURL())
  	if ok {
@@ -90,23 +89,19 @@ diff --git a/internal/handlers/dashboard/proxypools_healthcheck.go b/internal/ha
  	ok, latencyMs, secondaryErr := probeViaProxy(ctx, client, h.secondaryProbeURL())
  	if ok {
 -		return true, latencyMs, ""
--	}
--
++		return true, latencyMs, "", ""
+ 	}
+ 
 -	return false, 0, probeFailureMessage(primaryErr, secondaryErr)
--}
--
++	return false, 0, probeFailureMessage(primaryErr, secondaryErr), ""
+ }
+ 
 -// probeRelayPool tests a deploy-relay pool (vercel/cloudflare/deno) the way
 -// upstream does: a plain GET to the relay URL with x-relay-target and
 -// x-relay-path headers (mirrors testVercelRelay in the Next.js dashboard).
 -// A relay answers HTTP requests, not CONNECT tunnels, so dialing it through
 -// http.ProxyURL fails with "malformed HTTP status code".
 -func (h *DashboardHandler) probeRelayPool(ctx context.Context, relayURL string) (ok bool, latencyMs int64, errStr string) {
-+		return true, latencyMs, "", ""
-+	}
-+
-+	return false, 0, probeFailureMessage(primaryErr, secondaryErr), ""
-+}
-+
 +// pingRTT matches the reply from iputils and Android ping in the C locale.
 +var pingRTT = regexp.MustCompile(`\btime[=<]([0-9]+(?:\.[0-9]+)?) ms`)
 +
@@ -131,20 +126,12 @@ diff --git a/internal/handlers/dashboard/proxypools_healthcheck.go b/internal/ha
 +	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(parsed.Hostname(), port))
  	if err != nil {
 -		return false, 0, "invalid relay URL format"
--	}
++		return false, 0, "Relay host did not reply to ICMP or accept TCP", "tcp"
+ 	}
 -	req.Header.Set("x-relay-target", "https://httpbin.org")
 -	req.Header.Set("x-relay-path", "/get")
 -	tr := &http.Transport{
 -		DisableKeepAlives: true,
--	}
--	defer tr.CloseIdleConnections()
--	client := &http.Client{
--		Transport: tr,
--		Timeout:   10 * time.Second,
--	}
--	resp, err := client.Do(req)
-+		return false, 0, "Relay host did not reply to ICMP or accept TCP", "tcp"
-+	}
 +	latency := max(1, time.Since(start).Milliseconds())
 +	_ = conn.Close()
 +	return true, latency, "", "tcp"
@@ -156,6 +143,19 @@ diff --git a/internal/handlers/dashboard/proxypools_healthcheck.go b/internal/ha
 +	cmd := exec.CommandContext(ctx, "ping", "-n", "-c", "1", "-W", "2", "--", host)
 +	cmd.Env = append(cmd.Environ(), "LC_ALL=C")
 +	output, err := cmd.Output()
++	if err != nil {
++		return 0, false
+ 	}
+-	defer tr.CloseIdleConnections()
+-	client := &http.Client{
+-		Transport: tr,
+-		Timeout:   10 * time.Second,
++	match := pingRTT.FindSubmatch(output)
++	if match == nil {
++		return 0, false
+ 	}
+-	resp, err := client.Do(req)
++	ms, err := strconv.ParseFloat(string(match[1]), 64)
  	if err != nil {
 -		msg := err.Error()
 -		var urlErr *url.Error
@@ -167,36 +167,23 @@ diff --git a/internal/handlers/dashboard/proxypools_healthcheck.go b/internal/ha
 -	defer func() { _ = resp.Body.Close() }()
 -	if resp.StatusCode >= 400 {
 -		return false, 0, "relay test failed with status " + resp.Status
--	}
++		return 0, false
+ 	}
 -	return true, time.Since(start).Milliseconds(), ""
-+		return 0, false
-+	}
-+	match := pingRTT.FindSubmatch(output)
-+	if match == nil {
-+		return 0, false
-+	}
-+	ms, err := strconv.ParseFloat(string(match[1]), 64)
-+	if err != nil {
-+		return 0, false
-+	}
 +	return max(1, int64(ms+0.5)), true
  }
  
- // statusOf is the pool testStatus one health-check outcome writes.
-@@ -307,10 +318,10 @@
+ func statusOf(ok bool) string {
+@@ -267,7 +278,7 @@ func statusOf(ok bool) string {
+ 	return "failed"
+ }
  
- // persistProxyPoolHealth writes the terminal state of one health check:
- // status, latency and timestamps for both outcomes, and deactivation for a
--// failure. It never writes isActive=true — a pool the operator disabled
-+// non-relay failure. It never writes isActive=true — a pool the operator disabled
- // stays disabled, because a health check reports what it measured, never the
- // pool's enabled state (9router-pro v0.5.109-pro.16).
 -func (h *DashboardHandler) persistProxyPoolHealth(id string, ok bool, latencyMs int64, errStr string) {
 +func (h *DashboardHandler) persistProxyPoolHealth(id string, ok bool, latencyMs int64, errStr, method string) {
  	updates := map[string]any{
  		"testStatus":   statusOf(ok),
  		"lastTestedAt": time.Now().UTC().Format(time.RFC3339),
-@@ -322,9 +333,12 @@
+@@ -279,9 +290,12 @@ func (h *DashboardHandler) persistProxyPoolHealth(id string, ok bool, latencyMs
  		}
  		// A dead pool drops out of rotation: a failed check is the signal
  		// the request path would otherwise have to learn the hard way.
@@ -211,9 +198,10 @@ diff --git a/internal/handlers/dashboard/proxypools_healthcheck.go b/internal/ha
  	_ = h.Repo.UpdateProxyPool(id, updates)
  }
 diff --git a/internal/handlers/dashboard/proxypools_healthcheck_test.go b/internal/handlers/dashboard/proxypools_healthcheck_test.go
+index 9dc81054..23856742 100644
 --- a/internal/handlers/dashboard/proxypools_healthcheck_test.go
 +++ b/internal/handlers/dashboard/proxypools_healthcheck_test.go
-@@ -91,7 +91,7 @@
+@@ -91,7 +91,7 @@ func TestPersistProxyPoolHealthNeverReactivates(t *testing.T) {
  
  	// A passing check on the disabled pool records the pass and leaves the
  	// operator's decision alone.
@@ -222,7 +210,7 @@ diff --git a/internal/handlers/dashboard/proxypools_healthcheck_test.go b/intern
  	pool, err := repo.GetProxyPool(disabledID)
  	if err != nil {
  		t.Fatalf("read disabled pool: %v", err)
-@@ -102,7 +102,7 @@
+@@ -102,7 +102,7 @@ func TestPersistProxyPoolHealthNeverReactivates(t *testing.T) {
  
  	// A failing check on the active pool marks it failed and drops it out of
  	// rotation.
@@ -232,9 +220,11 @@ diff --git a/internal/handlers/dashboard/proxypools_healthcheck_test.go b/intern
  	if err != nil {
  		t.Fatalf("read active pool: %v", err)
 diff --git a/internal/handlers/dashboard/proxypools_relay_test.go b/internal/handlers/dashboard/proxypools_relay_test.go
+index 15de1c8a..d18d7c03 100644
 --- a/internal/handlers/dashboard/proxypools_relay_test.go
 +++ b/internal/handlers/dashboard/proxypools_relay_test.go
-@@ -6,11 +6,24 @@
+@@ -5,13 +5,26 @@ import (
+ 	json "encoding/json/v2"
  	"net/http"
  	"net/http/httptest"
 +	"os"
@@ -262,7 +252,9 @@ diff --git a/internal/handlers/dashboard/proxypools_relay_test.go b/internal/han
 +	t.Setenv("PATH", dir)
  	repo, cleanup := setupTestDB(t)
  	defer cleanup()
-@@ -27,18 +40,9 @@
+ 
+@@ -26,20 +39,11 @@ func TestTestRelayPool(t *testing.T) {
+ 		t.Fatalf("failed to create proxyPools table: %v", err)
  	}
  
 -	var gotTarget, gotPath string
@@ -282,7 +274,9 @@ diff --git a/internal/handlers/dashboard/proxypools_relay_test.go b/internal/han
 +		"proxyUrl": "https://relay.example:8443/.netlify/functions/relay",
  		"type":     "vercel",
  	})
-@@ -69,17 +73,31 @@
+ 	req := httptest.NewRequest(http.MethodPost, "/api/proxy-pools", bytes.NewReader(bodyBytes))
+@@ -68,19 +72,33 @@ func TestTestRelayPool(t *testing.T) {
+ 	if result["success"] != true {
  		t.Fatalf("expected success=true, got %v", result)
  	}
 -	if gotTarget != "https://httpbin.org" || gotPath != "/get" {
@@ -324,7 +318,9 @@ diff --git a/internal/handlers/dashboard/proxypools_relay_test.go b/internal/han
 +		"proxyUrl": "https://127.0.0.1:0",
  		"type":     "cloudflare",
  	})
-@@ -107,3 +125,7 @@
+ 	req = httptest.NewRequest(http.MethodPost, "/api/proxy-pools", bytes.NewReader(bodyBytes))
+@@ -106,4 +124,8 @@ func TestTestRelayPool(t *testing.T) {
+ 	if _, ok := badResult["error"].(string); !ok {
  		t.Fatalf("expected error message, got %v", badResult)
  	}
 +	storedPool, err := repo.GetProxyPool(badID)
@@ -333,12 +329,15 @@ diff --git a/internal/handlers/dashboard/proxypools_relay_test.go b/internal/han
 +	}
  }
 diff --git a/web/src/components/ProxyPoolsView.svelte b/web/src/components/ProxyPoolsView.svelte
+index ffdb1f28..04d20aae 100644
 --- a/web/src/components/ProxyPoolsView.svelte
 +++ b/web/src/components/ProxyPoolsView.svelte
-@@ -1064,5 +1064,5 @@
+@@ -1075,7 +1075,7 @@
+                     </Badge>
                      {#if latencyBadge}
                        <Badge variant={latencyBadge.variant} size="sm">
 -                        {latencyBadge.text}
 +                        {latencyBadge.text}{'latencyMethod' in pool && pool.latencyMethod === 'tcp' ? ' TCP' : ''}
                        </Badge>
                      {/if}
+                     <Badge variant={pool.isActive ? 'success' : 'default'} size="sm">
