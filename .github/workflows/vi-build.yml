@@ -83,7 +83,9 @@ jobs:
       - name: Install browser and run real-binary smoke tests
         working-directory: vi-source/web
         run: |
-          bunx playwright install --with-deps chromium
+          # Root playwright and @playwright/test's nested copy may expect different browser revisions.
+          bun node_modules/playwright/cli.js install --with-deps chromium
+          [ ! -f node_modules/@playwright/test/node_modules/playwright/cli.js ] || bun node_modules/@playwright/test/node_modules/playwright/cli.js install chromium
           cp ../scripts/vi/smoke.mjs scripts/vi/smoke.mjs
           bun scripts/vi/smoke.mjs
           E2E_GATEWAY_BINARY="$PWD/../9router-go-linux-amd64" E2E_SHOTS="$PWD/vi-report" bun test e2e/providerQuotaWindows.test.ts
