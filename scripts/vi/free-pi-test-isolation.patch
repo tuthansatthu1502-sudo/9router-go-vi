@@ -5,7 +5,7 @@ diff --git a/internal/proxy/executor/free_pi_test.go b/internal/proxy/executor/f
  	// the resolver dials the real /client-version and the assertion tracks
  	// whatever npm published that morning — a unit test would fail offline and
  	// silently change meaning online (AGENTS.md §5.C).
--	versionStub(t, `{"min":"0.6.28","latest":"0.6.28"}`)
+-	versionStub(t, `{"min":"0.6.28","latest":"0.6.45"}`)
 +	version := providers.FreePiClientVersion
 +	versionStub(t, `{"min":"`+version+`","latest":"`+version+`"}`)
  
