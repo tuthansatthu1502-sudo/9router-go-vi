@@ -10,7 +10,8 @@
     "scripts/vi/codex-version.patch",
     "scripts/vi/relay-direct-ping.patch",
     "scripts/vi/workbuddy-stream.patch",
-    "scripts/vi/account-models.patch"
+    "scripts/vi/account-models.patch",
+    "scripts/vi/glm-reset-test-expiry.patch"
   ],
   "files": [
     "internal/clientconfig/adapter.go",
@@ -39,6 +40,7 @@
     ".changes/19-vi-1.9.18-exp.11.md",
     ".changes/20-vi-1.9.18.md",
     ".changes/22-vi-1.9.19-exp.2.md",
-    ".changes/23-vi-relay-direct-ping.md"
+    ".changes/23-vi-relay-direct-ping.md",
+    "web/src/vi-svelte-modules.d.ts"
   ]
 }

@@ -2,8 +2,13 @@
 // samples, icons and operator data never pass through a DOM text rewriter.
 import fs from 'node:fs'
 import path from 'node:path'
-import ts from 'typescript'
+import tsModule from 'typescript'
 import { parse } from 'svelte/compiler'
+
+// TypeScript 7 is the native compiler and no longer ships the JavaScript
+// compiler API (createSourceFile/forEachChild). Keep the pinned JS compiler
+// vendored so catalogue extraction does not depend on the upstream devDependency.
+const ts = tsModule?.createSourceFile ? tsModule : (await import('./vendor/typescript.js')).default
 
 const UI = /^(?:label|title|description|desc|hint|tooltip|placeholder|message|heading|caption|subtitle|emptyText|emptyTitle|emptyDescription|helpText|confirmText|cancelText|submitLabel|errorMessage|successMessage|statusText|detail)$/i
 const MESSAGE = /(?:^error$|errorMessage|successMessage|statusMessage|loadingText|emptyMessage|notificationMessage|confirmMessage|displayText|Label|Title|Caption|Subtitle|Hint|Tooltip|Reason|Note)$/i
