@@ -58,11 +58,13 @@ diff --git a/internal/handlers/dashboard/usage_glm_reset_test.go b/internal/hand
  				},
  			}),
  			wantCount:   1,
-@@ -346,7 +346,7 @@
+@@ -345,8 +345,8 @@
+ 			name: "sorts by expiration ascending",
  			input: wrapZaiResponse(map[string]any{
  				"fiveHourResets": []any{
- 					map[string]any{"recordId": "card-later", "available": true, "expireTime": "2027-01-15 23:59:59"},
+-					map[string]any{"recordId": "card-later", "available": true, "expireTime": "2027-01-15 23:59:59"},
 -					map[string]any{"recordId": "card-sooner", "available": true, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"recordId": "card-later", "available": true, "expireTime": "2100-01-15 23:59:59"},
 +					map[string]any{"recordId": "card-sooner", "available": true, "expireTime": "2099-06-30 23:59:59"},
  				},
  			}),
