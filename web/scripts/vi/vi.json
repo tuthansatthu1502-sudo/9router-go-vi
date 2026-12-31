@@ -3937,5 +3937,16 @@
   "Thinking: Auto": "Tư duy: Tự động",
   "Current:": "Hiện tại:",
   "Pin account for __VI_EXPR_0__": "Ghim tài khoản cho __VI_EXPR_0__",
-  "Any account": "Mọi tài khoản"
+  "Any account": "Mọi tài khoản",
+  "Keys to import": "Khóa cần nhập",
+  "Check each key with the provider before saving (slower)": "Kiểm tra từng khóa với nhà cung cấp trước khi lưu (chậm hơn)",
+  "Keys are saved enabled and unverified. You can test them in Connections.": "Khóa được lưu ở trạng thái bật và chưa xác minh. Bạn có thể kiểm tra chúng trong Kết nối.",
+  "Stopping after the current request…": "Đang dừng sau yêu cầu hiện tại…",
+  "Saving __VI_EXPR_0__": "Đang lưu __VI_EXPR_0__",
+  "added.": "đã thêm.",
+  "failed.": "thất bại.",
+  "not sent.": "chưa gửi.",
+  "could not be confirmed. Check the list before retrying.": "không thể xác nhận. Hãy kiểm tra danh sách trước khi thử lại.",
+  "__VI_EXPR_0__ connection(s) could not be updated.": "Không thể cập nhật __VI_EXPR_0__ kết nối.",
+  "unverified": "chưa xác minh"
 }
