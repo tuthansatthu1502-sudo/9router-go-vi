@@ -39,6 +39,7 @@
     ".changes/19-vi-1.9.18-exp.11.md",
     ".changes/20-vi-1.9.18.md",
     ".changes/22-vi-1.9.19-exp.2.md",
-    ".changes/23-vi-relay-direct-ping.md"
+    ".changes/23-vi-relay-direct-ping.md",
+    "web/src/vi-svelte-modules.d.ts"
   ]
 }
