@@ -1,0 +1,138 @@
+diff --git a/internal/handlers/dashboard/usage_glm_reset_test.go b/internal/handlers/dashboard/usage_glm_reset_test.go
+--- a/internal/handlers/dashboard/usage_glm_reset_test.go
++++ b/internal/handlers/dashboard/usage_glm_reset_test.go
+@@ -51,10 +51,10 @@
+ 			w.Header().Set("Content-Type", "application/json")
+ 			response := wrapZaiResponse(map[string]any{
+ 				"fiveHourResets": []any{
+-					map[string]any{"recordId": "card-1", "available": true, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"recordId": "card-1", "available": true, "expireTime": "2099-06-30 23:59:59"},
+ 				},
+ 				"weekResets": []any{
+-					map[string]any{"recordId": "card-2", "available": true, "expireTime": "2027-01-15T23:59:59Z"},
++					map[string]any{"recordId": "card-2", "available": true, "expireTime": "2099-12-31T23:59:59Z"},
+ 				},
+ 			})
+ 			json.NewEncoder(w).Encode(response)
+@@ -298,10 +298,10 @@
+ 			name: "standard response with buckets wrapped in data",
+ 			input: wrapZaiResponse(map[string]any{
+ 				"fiveHourResets": []any{
+-					map[string]any{"recordId": "card-1", "available": true, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"recordId": "card-1", "available": true, "expireTime": "2099-06-30 23:59:59"},
+ 				},
+ 				"weekResets": []any{
+-					map[string]any{"recordId": "card-2", "available": true, "expireTime": "2027-01-15T23:59:59Z"},
++					map[string]any{"recordId": "card-2", "available": true, "expireTime": "2099-12-31T23:59:59Z"},
+ 				},
+ 			}),
+ 			wantCount:     2,
+@@ -312,8 +312,8 @@
+ 			name: "filters unavailable cards",
+ 			input: wrapZaiResponse(map[string]any{
+ 				"fiveHourResets": []any{
+-					map[string]any{"recordId": "card-1", "available": true, "expireTime": "2026-12-31 23:59:59"},
+-					map[string]any{"recordId": "card-2", "available": false, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"recordId": "card-1", "available": true, "expireTime": "2099-06-30 23:59:59"},
++					map[string]any{"recordId": "card-2", "available": false, "expireTime": "2099-06-30 23:59:59"},
+ 				},
+ 			}),
+ 			wantCount:   1,
+@@ -323,8 +323,8 @@
+ 			name: "filters cards without recordId",
+ 			input: wrapZaiResponse(map[string]any{
+ 				"fiveHourResets": []any{
+-					map[string]any{"recordId": "", "available": true, "expireTime": "2026-12-31 23:59:59"},
+-					map[string]any{"recordId": "card-1", "available": true, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"recordId": "", "available": true, "expireTime": "2099-06-30 23:59:59"},
++					map[string]any{"recordId": "card-1", "available": true, "expireTime": "2099-06-30 23:59:59"},
+ 				},
+ 			}),
+ 			wantCount:   1,
+@@ -335,7 +335,7 @@
+ 			input: wrapZaiResponse(map[string]any{
+ 				"fiveHourResets": []any{
+ 					map[string]any{"recordId": "card-1", "available": true, "expireTime": "invalid"},
+-					map[string]any{"recordId": "card-2", "available": true, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"recordId": "card-2", "available": true, "expireTime": "2099-06-30 23:59:59"},
+ 				},
+ 			}),
+ 			wantCount:   1,
+@@ -346,7 +346,7 @@
+ 			input: wrapZaiResponse(map[string]any{
+ 				"fiveHourResets": []any{
+ 					map[string]any{"recordId": "card-later", "available": true, "expireTime": "2027-01-15 23:59:59"},
+-					map[string]any{"recordId": "card-sooner", "available": true, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"recordId": "card-sooner", "available": true, "expireTime": "2099-06-30 23:59:59"},
+ 				},
+ 			}),
+ 			wantCount:   2,
+@@ -356,7 +356,7 @@
+ 			name: "accepts numeric recordId",
+ 			input: wrapZaiResponse(map[string]any{
+ 				"fiveHourResets": []any{
+-					map[string]any{"recordId": 12345, "available": true, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"recordId": 12345, "available": true, "expireTime": "2099-06-30 23:59:59"},
+ 				},
+ 			}),
+ 			wantCount:   1,
+@@ -412,11 +412,11 @@
+ 			w.Header().Set("Content-Type", "application/json")
+ 			response := wrapZaiResponse(map[string]any{
+ 				"fiveHourResets": []any{
+-					map[string]any{"recordId": "fh-1", "available": true, "expireTime": "2026-12-31 23:59:59"},
+-					map[string]any{"recordId": "fh-2", "available": false, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"recordId": "fh-1", "available": true, "expireTime": "2099-06-30 23:59:59"},
++					map[string]any{"recordId": "fh-2", "available": false, "expireTime": "2099-06-30 23:59:59"},
+ 				},
+ 				"weekResets": []any{
+-					map[string]any{"recordId": "wk-1", "available": true, "expireTime": "2027-01-15T23:59:59Z"},
++					map[string]any{"recordId": "wk-1", "available": true, "expireTime": "2099-12-31T23:59:59Z"},
+ 				},
+ 			})
+ 			json.NewEncoder(w).Encode(response)
+@@ -523,7 +523,7 @@
+ 			name: "missing recordId key",
+ 			input: wrapZaiResponse(map[string]any{
+ 				"fiveHourResets": []any{
+-					map[string]any{"available": true, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"available": true, "expireTime": "2099-06-30 23:59:59"},
+ 				},
+ 			}),
+ 			wantZero: true,
+@@ -532,7 +532,7 @@
+ 			name: "recordId is null",
+ 			input: wrapZaiResponse(map[string]any{
+ 				"fiveHourResets": []any{
+-					map[string]any{"recordId": nil, "available": true, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"recordId": nil, "available": true, "expireTime": "2099-06-30 23:59:59"},
+ 				},
+ 			}),
+ 			wantZero: true,
+@@ -541,7 +541,7 @@
+ 			name: "recordId is empty string",
+ 			input: wrapZaiResponse(map[string]any{
+ 				"fiveHourResets": []any{
+-					map[string]any{"recordId": "", "available": true, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"recordId": "", "available": true, "expireTime": "2099-06-30 23:59:59"},
+ 				},
+ 			}),
+ 			wantZero: true,
+@@ -550,7 +550,7 @@
+ 			name: "valid recordId passes through",
+ 			input: wrapZaiResponse(map[string]any{
+ 				"fiveHourResets": []any{
+-					map[string]any{"recordId": "valid-card", "available": true, "expireTime": "2026-12-31 23:59:59"},
++					map[string]any{"recordId": "valid-card", "available": true, "expireTime": "2099-06-30 23:59:59"},
+ 				},
+ 			}),
+ 			wantZero: false,
+@@ -589,7 +589,7 @@
+ 
+ 	input := wrapZaiResponse(map[string]any{
+ 		"fiveHourResets": []any{
+-			map[string]any{"recordId": largeID, "available": true, "expireTime": "2026-12-31 23:59:59"},
++			map[string]any{"recordId": largeID, "available": true, "expireTime": "2099-06-30 23:59:59"},
+ 		},
+ 	})
+ 
